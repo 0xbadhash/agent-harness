@@ -117,7 +117,7 @@ def run_chain(
     base: str,
     head: str,
     push: bool,
-    portfolio: bool,
+    portfolio: bool | None,
     stop_at: str | None,
     allow_auto_markers: bool = False,
     ship_self: bool = False,
@@ -242,24 +242,35 @@ def run_chain(
     if not ps.is_file():
         ps = SCRIPTS / "pipeline_state.py"
     if phase == "approved":
-        step("set shipped", [py, str(ps), "set-phase", "shipped", "--score", "100"])
+        if step("set shipped", [py, str(ps), "--root", str(root), "set-phase", "shipped", "--score", "100"]) != 0:
+            _write_log(root, log, phase)
+            return 1
 
     sync = root / "scripts" / "sync_docs_full.py"
     if sync.is_file():
-        step("sync_docs", [py, str(sync), "--skip-vault"])
-    step("set init", [py, str(ps), "set-phase", "init", "--score", "100"])
+        if step("sync_docs", [py, str(sync), "--skip-vault"]) != 0:
+            _write_log(root, log, phase)
+            return 1
+    if step("set init", [py, str(ps), "--root", str(root), "set-phase", "init", "--score", "100"]) != 0:
+        _write_log(root, log, phase)
+        return 1
 
     if push:
-        step("git push", ["git", "push", "origin", "HEAD", "--tags"])
+        if step("git push", ["git", "push", "origin", "HEAD", "--tags"]) != 0:
+            _write_log(root, log, phase)
+            return 1
 
-    # portfolio default for harness SoT
-    if portfolio or is_harness:
+    # portfolio default for harness SoT; --portfolio forces on, --no-portfolio forces off
+    run_portfolio = is_harness if portfolio is None else portfolio
+    if run_portfolio:
         pir = SCRIPTS / "portfolio_install_report.py"
-        if pir.is_file() and is_harness:
-            step(
+        if pir.is_file():
+            if step(
                 "portfolio_install",
                 [py, str(pir), "--install", "--push"],
-            )
+            ) != 0:
+                _write_log(root, log, phase)
+                return 1
 
     # remaining board
     rb = SCRIPTS / "remaining_board.py"
@@ -268,7 +279,9 @@ def run_chain(
 
     fs = SCRIPTS / "finish_ship.py"
     if fs.is_file():
-        step("finish_ship", [py, str(fs), "--root", str(root)] + (["--require-push"] if push else []))
+        if step("finish_ship", [py, str(fs), "--root", str(root)] + (["--require-push"] if push else [])) != 0:
+            _write_log(root, log, phase)
+            return 1
 
     phase = _phase(root)
     _write_log(root, log, phase)
@@ -314,12 +327,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Fail when PR_DRAFT lacks smallest/before-after/merge-danger sections",
     )
     args = ap.parse_args(argv)
+    portfolio_opt: bool | None = None
+    if args.no_portfolio:
+        portfolio_opt = False
+    elif args.portfolio:
+        portfolio_opt = True
     return run_chain(
         args.root,
         base=args.base,
         head=args.head,
         push=args.push,
-        portfolio=args.portfolio and not args.no_portfolio,
+        portfolio=portfolio_opt,
         stop_at=args.stop_at,
         allow_auto_markers=bool(args.allow_auto_markers),
         ship_self=bool(args.ship_self),

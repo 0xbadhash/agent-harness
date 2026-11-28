@@ -33,22 +33,18 @@ def _diff_names(root: Path, base: str | None, head: str | None) -> list[str]:
         cmd.append(base)
     r = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, check=False)
     if r.returncode != 0:
-        r = subprocess.run(
-            ["git", "diff", "--name-only", "--cached"],
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        err = (r.stderr or "").strip() or f"exit {r.returncode}"
+        raise RuntimeError(f"git diff failed: {err}")
     names = [ln.strip().replace("\\", "/") for ln in (r.stdout or "").splitlines() if ln.strip()]
     return names
 
 
 def _is_protected(rel: str) -> bool:
     low = rel.lower()
-    if Path(rel).name in {".env", ".env.local", "credentials.json", "client_secret.json"}:
+    name = Path(rel).name.lower()
+    if name in {".env", ".env.local", "credentials.json", "client_secret.json"}:
         return True
-    if low.endswith(".env") or "/.env." in low:
+    if name.startswith(".env.") or low.endswith(".env") or "/.env." in low:
         return True
     for p in DEFAULT_PROTECTED:
         if rel == p or rel.startswith(p) or f"/{p.rstrip('/')}/" in f"/{rel}":
@@ -80,6 +76,16 @@ def _fix_task_from_draft(root: Path) -> bool:
     return False
 
 
+def _is_git_repo(root: Path) -> bool:
+    chk = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return chk.returncode == 0 and "true" in (chk.stdout or "")
+
+
 def check(
     root: Path,
     *,
@@ -88,7 +94,12 @@ def check(
     fix_task: bool | None = None,
 ) -> tuple[bool, list[str]]:
     root = root.resolve()
-    names = _diff_names(root, base, head)
+    try:
+        names = _diff_names(root, base, head)
+    except RuntimeError as exc:
+        if not _is_git_repo(root):
+            return True, ["ok: not a git repo"]
+        return False, [f"fail: {exc}"]
     msgs: list[str] = []
     if not names:
         return True, ["ok: edit_guard (no diff names)"]

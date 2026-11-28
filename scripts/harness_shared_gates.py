@@ -140,9 +140,15 @@ class ChainReport:
 
 def _resolve(raw: str, root: Path | None) -> Path:
     p = Path(raw).expanduser()
+    if root is not None:
+        base = root.resolve()
+        target = p.resolve() if p.is_absolute() else (base / p).resolve()
+        if not target.is_relative_to(base):
+            raise ValueError(f"evidence_path escapes root: {raw!r}")
+        return target
     if p.is_absolute():
         return p
-    return (root or Path.cwd()) / p
+    return Path.cwd() / p
 
 
 def verify_evidence_chain(
@@ -165,8 +171,12 @@ def verify_evidence_chain(
             report.skipped += 1
             continue
         step = str(row.get("step") or "?")
-        path = _resolve(str(raw), base)
         expected = row.get("evidence_sha256")
+        try:
+            path = _resolve(str(raw), base)
+        except ValueError as exc:
+            report.checks.append(EvidenceCheck(index, step, str(raw), expected, None, False, str(exc)))
+            continue
         if not path.exists():
             report.checks.append(EvidenceCheck(index, step, str(raw), expected, None, False,
                                                "evidence path does not exist"))
@@ -206,7 +216,8 @@ MIGRATION_NOTES = {
 def normalise_row(row: Mapping) -> dict:
     """Return a v2-shaped copy. A missing schema_version means v1, not corrupt."""
     out = dict(row)
-    out["schema_version"] = int(out.get("schema_version") or 1)
+    sv = out.get("schema_version")
+    out["schema_version"] = 1 if sv is None else int(sv)
     return out
 
 
@@ -216,9 +227,11 @@ def iter_rows(path: str | Path) -> Iterator[dict]:
         return
     for line in p.read_text(encoding="utf-8").splitlines():
         try:
-            yield normalise_row(json.loads(line))
+            obj = json.loads(line)
         except ValueError:
             continue
+        if isinstance(obj, Mapping):
+            yield normalise_row(obj)
 
 
 def read_rows(path: str | Path) -> list[dict]:
@@ -227,7 +240,8 @@ def read_rows(path: str | Path) -> list[dict]:
 
 def validate_row(row: Mapping) -> list[str]:
     problems = [f"missing field: {key}" for key in REQUIRED_FIELDS if key not in row]
-    version = int(row.get("schema_version") or 1)
+    sv = row.get("schema_version")
+    version = 1 if sv is None else int(sv)
     if version > SCHEMA_VERSION:
         problems.append(f"schema_version {version} is newer than this reader ({SCHEMA_VERSION})")
     return problems

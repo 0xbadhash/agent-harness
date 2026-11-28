@@ -139,9 +139,12 @@ def make_runner(root: Path, command: str, base: str) -> Runner:
 
     def runner(tid: str, _directory: Path) -> str:
         worktree = _worktree(root, tid, base)
-        argv = command.replace("{ticket}", tid).replace("{worktree}", str(worktree))
+        argv = [
+            tok.replace("{ticket}", tid).replace("{worktree}", str(worktree))
+            for tok in shlex.split(command)
+        ]
         run = subprocess.run(
-            shlex.split(argv), cwd=str(worktree), capture_output=True, text=True, check=False
+            argv, cwd=str(worktree), capture_output=True, text=True, check=False
         )
         if run.returncode != 0:
             raise TicketRunError((run.stderr or run.stdout or "executor failed").strip()[:300])
@@ -166,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run and not args.command:
         print("❌ a real run needs --command with {ticket} and {worktree}", file=sys.stderr)
         return 2
-    if args.dry_run and not Path(args.tickets).is_dir():
+    if not Path(args.tickets).is_dir():
         print(f"❌ not a directory: {args.tickets}", file=sys.stderr)
         return 2
 

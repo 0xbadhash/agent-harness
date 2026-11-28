@@ -136,7 +136,10 @@ def _secrets_ok(root: Path, diff: str | None) -> bool:
             if sep in diff:
                 parts = diff.split(sep, 1)
                 if len(parts) == 2:
-                    base, head = parts[0], parts[1]
+                    if parts[0].strip():
+                        base = parts[0].strip()
+                    if parts[1].strip():
+                        head = parts[1].strip()
                 break
     try:
         r = subprocess.run(
@@ -156,7 +159,7 @@ def _secrets_ok(root: Path, diff: str | None) -> bool:
         )
         return r.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
-        return True  # do not block if tooling broken; hardcode scan still runs
+        return False
 
 
 def _has_marker(path: Path, *needles: str) -> bool:

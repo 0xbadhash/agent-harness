@@ -22,12 +22,12 @@ HARNESS = Path(__file__).resolve().parents[1]
 DEFAULT_PRODUCTS = HARNESS / "config" / "night_shift_products.yaml"
 # Matches both `**Overall:** **PASS**` and prose `Overall: **PASS**.`
 OVERALL_RE = re.compile(
-    r"\**Overall:\**\s*\**\s*(PASS|FAIL)\b",
+    r"\**Overall:\**\s*\**\s*(PASS|FAIL|DEGRADED|RED_SUITE)\b",
     re.IGNORECASE,
 )
 FAIL_GATE = re.compile(
     r"^\s*-\s*\[\s*\]\s*`([a-zA-Z0-9_]+)`|"  # unchecked gate checkbox
-    r"^\|\s*`?([a-zA-Z0-9_]+)`?\s*\|\s*❌",
+    r"^\|\s*`?([a-zA-Z0-9_]+)`?(?:\s*\([^)]+\))?\s*\|\s*(?:❌|🟡)",
     re.MULTILINE,
 )
 
@@ -60,7 +60,7 @@ def _read_overall(root: Path) -> tuple[str, list[str]]:
     report = root / ".agents" / "artifacts" / "NIGHT_SHIFT_REPORT.md"
     todo = root / ".agents" / "artifacts" / "NIGHT_SHIFT_TODO.md"
     text = ""
-    for p in (todo, report):
+    for p in (report, todo):
         if p.is_file():
             text = p.read_text(encoding="utf-8", errors="replace")
             break
@@ -75,8 +75,12 @@ def _read_overall(root: Path) -> tuple[str, list[str]]:
             gates.append(next(x for x in g if x))
         else:
             gates.append(g)
-    # Only treat explicit ❌ table fails as override; unchecked optional recs are not FAIL
-    table_fails = re.findall(r"^\|\s*`?([a-zA-Z0-9_]+)`?\s*\|\s*❌", text, re.MULTILINE)
+    # Only treat explicit ❌/🟡 table fails as override; unchecked optional recs are not FAIL
+    table_fails = re.findall(
+        r"^\|\s*`?([a-zA-Z0-9_]+)`?(?:\s*\([^)]+\))?\s*\|\s*(?:❌|🟡)",
+        text,
+        re.MULTILINE,
+    )
     if overall == "PASS" and table_fails:
         overall = "FAIL"
         gates = table_fails
@@ -120,7 +124,7 @@ def evaluate(
             continue
         overall, gates = _read_overall(root)
         pr = ProductResult(pid, root, overall, fail_gates=gates)
-        if recheck and overall in ("FAIL", "UNKNOWN", "MISSING"):
+        if recheck and overall in ("FAIL", "DEGRADED", "RED_SUITE", "UNKNOWN", "MISSING"):
             pr.rechecked = True
             ok = _recheck(root)
             pr.recheck_ok = ok

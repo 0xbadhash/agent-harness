@@ -7,8 +7,11 @@ import re
 from collections import Counter
 from pathlib import Path
 
-GATE_FAIL = re.compile(r"^\|\s*`?([a-zA-Z0-9_]+)`?\s*\|\s*❌", re.MULTILINE)
-OVERALL = re.compile(r"\*\*Overall:\*\*\s*(FAIL|PASS)", re.IGNORECASE)
+GATE_FAIL = re.compile(
+    r"^\|\s*`?([a-zA-Z0-9_]+)`?(?:\s*\([^)]+\))?\s*\|\s*(?:❌|🟡)",
+    re.MULTILINE,
+)
+OVERALL = re.compile(r"\*\*Overall:\*\*\s*(FAIL|PASS|DEGRADED|RED_SUITE)", re.IGNORECASE)
 
 
 def scan_report(path: Path) -> list[str]:

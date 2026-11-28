@@ -126,7 +126,7 @@ def parse_night_all_report(text: str) -> tuple[str, int, int, list[tuple[str, in
     overall = ""
     passed = 0
     total = 0
-    m = re.search(r"\*\*Overall:\*\*\s*(PASS|FAIL)\s*\((\d+)/(\d+)", text)
+    m = re.search(r"\*\*Overall:\*\*\s*(PASS|FAIL|DEGRADED|RED_SUITE)\s*\((\d+)/(\d+)", text)
     if m:
         overall = m.group(1)
         passed = int(m.group(2))
@@ -151,7 +151,12 @@ def parse_night_all_report(text: str) -> tuple[str, int, int, list[tuple[str, in
             continue
         exit_m = re.search(r"-?\d+", cells[2])
         exit_code = int(exit_m.group(0)) if exit_m else 1
-        failed = exit_code != 0 or "❌" in cells[1] or "FAIL" in cells[1]
+        failed = (
+            exit_code != 0
+            or "❌" in cells[1]
+            or "🟡" in cells[1]
+            or any(v in cells[1] for v in ("FAIL", "DEGRADED", "RED_SUITE"))
+        )
         rows.append((pid, exit_code, failed))
     return overall, passed, total, rows
 
@@ -457,9 +462,9 @@ def collect_security(
         if not quick:
             for pat in ("setup.mjs", "Math_Symbol.js", "math_init.js"):
                 for p in root.rglob(pat):
-                    if "node_modules" in p.parts or ".git" in p.parts:
-                        # still report if in node_modules of product
-                        payload_found.append(str(p))
+                    if ".git" in p.parts:
+                        continue
+                    payload_found.append(str(p))
 
     # home-level payload hunt limited
     for pat in ("Math_Symbol.js", "gh-token-monitor.sh", "gh-token-monitor.service"):
@@ -575,7 +580,11 @@ def collect_portfolio() -> tuple[list[Item], list[Item]]:
             pid = pid.strip()
             if pid == "agent-harness":
                 continue
-            root = Path(os.path.expanduser(raw.strip()))
+            raw_clean = raw.strip()
+            if " #" in raw_clean:
+                raw_clean = raw_clean.split(" #", 1)[0].strip()
+            raw_clean = raw_clean.strip("\"'")
+            root = Path(os.path.expanduser(raw_clean))
             hv = root / ".agents" / "HARNESS_VERSION"
             if not hv.is_file():
                 lag.append(f"{pid}:missing")
@@ -788,7 +797,7 @@ def append_ops_snapshot(d: Dashboard, vault: Path | None) -> None:
 
 
 
-def build(vault: Path | None, quick: bool) -> Dashboard:
+def build(vault: Path | None, quick: bool = False, write_snapshot: bool = True) -> Dashboard:
     now = datetime.now(UTC)
     hkt = datetime.now(HKT)
     d = Dashboard(
@@ -863,7 +872,8 @@ def build(vault: Path | None, quick: bool) -> Dashboard:
         d.overall = "ATTENTION"
     else:
         d.overall = "GREEN"
-    append_ops_snapshot(d, vault)
+    if write_snapshot:
+        append_ops_snapshot(d, vault)
     return d
 
 
@@ -1086,18 +1096,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stdout", action="store_true")
     args = ap.parse_args(argv)
     vault = _vault_root(args.vault)
-    d = build(vault, quick=args.quick)
+    d = build(vault, quick=args.quick, write_snapshot=not args.no_write)
     md = render(d, vault)
     if vault:
         prev = vault / "agent-tasks" / "OPS-DASHBOARD.md"
         if prev.is_file():
             md = _preserve_hand_rows(md, prev.read_text(encoding="utf-8", errors="replace"))
+    printed = False
     if args.stdout or args.no_write:
         print(md)
+        printed = True
     if not args.no_write:
         if not vault:
             print("ops_dashboard: no vault — printed only", file=sys.stderr)
-            print(md)
+            if not printed:
+                print(md)
             return 1
         out = vault / "agent-tasks" / "OPS-DASHBOARD.md"
         try:

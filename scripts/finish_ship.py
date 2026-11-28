@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -114,15 +115,17 @@ def evaluate(
     rc, sb = _run(["git", "status", "-sb"], root)
     if rc == 0:
         line = sb.splitlines()[0] if sb else ""
-        if "..." not in line and "origin" not in line:
+        bracket_m = re.search(r"\[([^\]]+)\]\s*$", line)
+        bracket = bracket_m.group(1) if bracket_m else ""
+        if "..." not in line:
             remote_sync = "no_upstream"
-        elif "ahead" in line and "behind" in line:
+        elif "ahead" in bracket and "behind" in bracket:
             remote_sync = "diverged"
-        elif "ahead" in line:
+        elif "ahead" in bracket:
             remote_sync = "ahead"
             if not require_push:
                 missing.append("local commits not pushed (git push)")
-        elif "behind" in line:
+        elif "behind" in bracket:
             remote_sync = "behind"
             missing.append("remote ahead — pull/rebase before push proof")
         else:
@@ -160,11 +163,15 @@ def evaluate(
                 rc, sb = _run(["git", "status", "-sb"], root)
                 if rc == 0:
                     line = sb.splitlines()[0] if sb else ""
-                    if "ahead" in line and "behind" in line:
+                    bracket_m = re.search(r"\[([^\]]+)\]\s*$", line)
+                    bracket = bracket_m.group(1) if bracket_m else ""
+                    if "..." not in line:
+                        remote_sync = "ok" if skip_origin_push else "no_upstream"
+                    elif "ahead" in bracket and "behind" in bracket:
                         remote_sync = "diverged"
-                    elif "ahead" in line:
+                    elif "ahead" in bracket:
                         remote_sync = "ahead"
-                    elif "behind" in line:
+                    elif "behind" in bracket:
                         remote_sync = "behind"
                     else:
                         remote_sync = "ok"

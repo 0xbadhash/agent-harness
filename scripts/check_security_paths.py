@@ -42,6 +42,7 @@ def _load_security_paths(root: Path) -> list[str]:
 
 
 def _changed(repo: Path, base: str, head: str) -> list[str]:
+    last_err = ""
     for sep in ("...", ".."):
         r = subprocess.run(
             ["git", "diff", "--name-only", "--diff-filter=ACMR", f"{base}{sep}{head}"],
@@ -52,7 +53,18 @@ def _changed(repo: Path, base: str, head: str) -> list[str]:
         )
         if r.returncode == 0:
             return [ln.strip().replace("\\", "/") for ln in (r.stdout or "").splitlines() if ln.strip()]
-    return []
+        last_err = (r.stderr or "").strip() or f"exit {r.returncode}"
+    raise RuntimeError(f"git diff failed for {base}..{head}: {last_err}")
+
+
+def _is_git_repo(repo: Path) -> bool:
+    chk = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return chk.returncode == 0 and "true" in (chk.stdout or "")
 
 
 def check(repo: Path, base: str, head: str) -> tuple[bool, list[str]]:
@@ -60,7 +72,12 @@ def check(repo: Path, base: str, head: str) -> tuple[bool, list[str]]:
     spaths = _load_security_paths(repo)
     if not spaths:
         return True, ["ok: no security_paths configured"]
-    changed = _changed(repo, base, head)
+    try:
+        changed = _changed(repo, base, head)
+    except RuntimeError as exc:
+        if not _is_git_repo(repo):
+            return True, ["ok: not a git repo"]
+        return False, [f"fail: {exc}"]
     hits = []
     for c in changed:
         for s in spaths:

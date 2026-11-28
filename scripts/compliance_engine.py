@@ -59,6 +59,9 @@ def _changed_files(diff: str | None) -> list[str]:
     if not diff:
         return []
     r = subprocess.run(["git", "diff", "--name-only", diff], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        err = (r.stderr or "").strip() or f"exit {r.returncode}"
+        raise RuntimeError(f"git diff failed: {err}")
     return [f for f in r.stdout.splitlines() if f.strip()]
 
 def _run_tool(name: str, cmd: list[str], env: dict[str, str] | None = None) -> dict:
@@ -72,7 +75,12 @@ def main() -> int:
     ap.add_argument("--json-report", action="store_true")
     args = ap.parse_args()
 
-    changed = _changed_files(args.diff)
+    diff_err: str | None = None
+    try:
+        changed = _changed_files(args.diff)
+    except RuntimeError as exc:
+        changed = []
+        diff_err = str(exc)
     py = _python_executable()
 
     # Only typecheck dirs that exist and contain Python (empty dirs make mypy exit 2)
@@ -107,9 +115,14 @@ def main() -> int:
         ]
         linter_cmd = [py, "-m", "ruff", "check", *(lint_dirs or ["."])]
 
+    if diff_err:
+        linter_res = {"tool": "linter", "exit": 1, "stdout": "", "stderr": diff_err}
+    else:
+        linter_res = _run_tool("linter", linter_cmd)
+
     results = [
         _run_tool("type_checker", mypy_cmd),
-        _run_tool("linter", linter_cmd),
+        linter_res,
     ]
 
     # Skip pytest when the product has no test suite (pytest exit 5 = no tests collected)

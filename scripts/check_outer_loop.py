@@ -60,8 +60,9 @@ def _resolve(root: Path, rel: str) -> Path | None:
     rel = rel.strip().strip("`")
     if rel.lower() in {"none", "n/a", "na", "-"}:
         return None
-    p = (root / rel).resolve()
-    if str(p).startswith(str(root.resolve())) and p.exists():
+    root_res = root.resolve()
+    p = (root_res / rel).resolve()
+    if p.is_relative_to(root_res) and p.exists():
         return p
     return None
 

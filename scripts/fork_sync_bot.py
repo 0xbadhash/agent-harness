@@ -46,11 +46,11 @@ def default_runner(cmd: list[str], cwd: Path) -> "subprocess.CompletedProcess[st
 
 
 def parse_counts(text: str) -> Divergence:
-    """Parse ``git rev-list --left-right --count A...B`` (ahead, behind)."""
+    """Parse ``git rev-list --left-right --count origin/main...main`` (behind, ahead)."""
     parts = text.split()
     if len(parts) != 2:
         raise ValueError(f"expected two counts, got {text!r}")
-    ahead, behind = (int(part) for part in parts)
+    behind, ahead = (int(part) for part in parts)
     return Divergence(ahead=ahead, behind=behind)
 
 
@@ -103,7 +103,7 @@ def issue_body(
         "",
         "```",
         f"git rev-list --left-right --count {remote}/{branch}...{branch}",
-        f"{divergence.ahead}\t{divergence.behind}",
+        f"{divergence.behind}\t{divergence.ahead}",
         "```",
         "",
         "## Repair",

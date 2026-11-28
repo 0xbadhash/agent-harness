@@ -50,25 +50,28 @@ def _repos() -> dict[str, str]:
 def _gh_latest_workflow(repo: str, workflow: str = "daytime-gates.yml") -> dict:
     if not shutil.which("gh"):
         return {"status": "unknown", "detail": "gh not on PATH"}
-    r = subprocess.run(
-        [
-            "gh",
-            "run",
-            "list",
-            "--repo",
-            repo,
-            "--workflow",
-            workflow,
-            "--limit",
-            "1",
-            "--json",
-            "status,conclusion,url,createdAt,displayTitle,headBranch",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=45,
-    )
+    try:
+        r = subprocess.run(
+            [
+                "gh",
+                "run",
+                "list",
+                "--repo",
+                repo,
+                "--workflow",
+                workflow,
+                "--limit",
+                "1",
+                "--json",
+                "status,conclusion,url,createdAt,displayTitle,headBranch",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=45,
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return {"status": "error", "detail": str(exc)[:200]}
     if r.returncode != 0:
         err = (r.stderr or r.stdout or "").strip()[:200]
         return {"status": "error", "detail": err or f"gh exit {r.returncode}"}

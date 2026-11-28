@@ -109,12 +109,13 @@ def run_trufflehog(repo: Path, base: str, head: str) -> tuple[int, str]:
 
 def _skip_secret_path(path: str) -> bool:
     """Tests/fixtures may embed synthetic tokens for pattern unit tests."""
-    p = path.replace("\\", "/").lower()
-    if "/tests/" in f"/{p}" or p.startswith("tests/"):
+    p = path.replace("\\", "/").lstrip("./").lower()
+    parts = [seg for seg in p.split("/") if seg]
+    if "tests" in parts[:-1]:
         return True
     if p.endswith((".md", ".rst", ".txt")) and "changelog" in p:
         return True
-    if "fixture" in p or "testdata" in p or "test_data" in p:
+    if any(seg in {"fixture", "fixtures", "testdata", "test_data"} for seg in parts[:-1]):
         return True
     return False
 

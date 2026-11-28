@@ -84,12 +84,13 @@ def build_grill_handoff(root: Path, spec: Path | None = None) -> str:
     proto = PROTOTYPE_RE.search(text)
     lines.append(f"- **Verdict:** {proto.group(1).strip() if proto else 'not-applicable'}")
     open_q = _section(text, "Open questions").strip()
+    is_empty_q = open_q.lower().strip("-* \t\n.") in {"", "none", "n/a", "na"}
     lines.extend(
         [
             "",
             "## Open questions",
             "",
-            open_q if open_q and "none" not in open_q.lower() else "- none",
+            open_q if not is_empty_q else "- none",
             "",
         ]
     )
