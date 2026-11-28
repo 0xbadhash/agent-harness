@@ -1,11 +1,14 @@
 # BEHAVIOR-REPORT
 
-- **Target:** `deploy/auto-review-relay.py` CLI and tmux watcher surface (source-blind)
+- **Target:** `scripts/challenge.py` CLI, gate CLIs, and `scripts/product_smoke.py` (source-blind)
+- **Branch:** `fix/qa-campaign-2026-11-28` (`main..HEAD`)
 - **Date:** 2026-11-28
 
 | Clause | Check | Result |
 |--------|-------|--------|
-| CLI help | `python3 deploy/auto-review-relay.py --help` | `pass` (exits 0) |
-| Digest dry-run | `python3 deploy/auto-review-relay.py --digest --dry` | `pass` (exits 0, no Signal sent) |
-| Claude & Codex watch dry-run | `python3 -m pytest -q tests/test_auto_review_watch.py -k claude_and_codex` | `pass` (`--watch --once --dry` detects `claude` and `codex` fixtures) |
-| Live watch daemon | `systemctl --user status auto-review-relay-watch.service` | `pass` (`active (running)`) |
+| CLI help & default backend | `python3 scripts/challenge.py --help` | `pass` (exits 0; documents `--backend {agy,api}` with default `agy`) |
+| Empty proposal guard | `printf '' \| python3 scripts/challenge.py --proposal -` | `pass` (exits 1 with `empty proposal`, no model call) |
+| Preflight `--check` | `printf '# test proposal\n' \| python3 scripts/challenge.py --proposal - --vault /opt/second-brain/vault --check` | `pass` (exits 0; resolves note and decisions paths without calling models) |
+| Secrets diff gate | `python3 scripts/check_secrets_diff.py --base main --head HEAD` | `pass` (`✅ secret scan clean (main...HEAD)`) |
+| Next-skill routing | `python3 scripts/next_skill.py --after behavior_validator` | `pass` (`NEXT_SKILL=/pr_review --validate`) |
+| Product smoke | `python3 scripts/product_smoke.py --root .` | `pass` (`2/2` steps: `hardcodes`, `unit`) |
