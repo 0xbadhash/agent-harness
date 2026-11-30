@@ -93,7 +93,12 @@ def _ensure_profile(profile: str, *, chown=None) -> None:
     launch fails loudly on the missing port file.
     """
     os.makedirs(profile, exist_ok=True)
-    os.chmod(profile, 0o711)
+    try:
+        st = os.stat(profile)
+        if st.st_uid == os.getuid():
+            os.chmod(profile, 0o711)
+    except OSError:
+        pass
     (chown or _chown_container_user)(profile)
 
 

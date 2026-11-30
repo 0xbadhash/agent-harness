@@ -117,7 +117,11 @@ def _portfolio_lag() -> tuple[str | None, list[str]]:
         pid = pid.strip()
         if pid == "agent-harness":
             continue
-        root = Path(os.path.expanduser(raw.strip())).resolve()
+        raw_clean = raw.strip()
+        if " #" in raw_clean:
+            raw_clean = raw_clean.split(" #", 1)[0].strip()
+        raw_clean = raw_clean.strip("\"'")
+        root = Path(os.path.expanduser(raw_clean)).resolve()
         hv = root / ".agents" / "HARNESS_VERSION"
         if not hv.is_file():
             lagging.append(f"{pid}:missing")
@@ -334,31 +338,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"✅ recorded session cost → {path}")
 
     ctx = build(root)
+    md = to_markdown(ctx)
     if args.json:
         print(json.dumps(asdict(ctx), indent=2))
     else:
-        md = to_markdown(ctx)
         print(md)
-        if args.write:
-            out = root / ".agents" / "artifacts" / "SESSION_CONTEXT.md"
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(md, encoding="utf-8")
-            print(f"wrote {out}", file=sys.stderr)
-            cost_md = (
-                "# SESSION_COST\n\n"
-                f"_Generated {ctx.generated_at} by session_context.py_\n\n"
-                "| Field | Value |\n|-------|-------|\n"
-                f"| tokens | `{ctx.tokens}` |\n"
-                f"| context tokens | `{ctx.context_tokens}` |\n"
-                f"| cost (USD) | `{ctx.cost_usd}` |\n"
-                f"| source | `{ctx.cost_source}` |\n\n"
-                "Record with `python3 scripts/session_context.py --record-tokens N "
-                "--record-context N --record-cost USD`. An `unknown` value means the "
-                "session metadata was not available; it is never fabricated.\n"
-            )
-            cost_out = root / ".agents" / "artifacts" / "SESSION_COST.md"
-            cost_out.write_text(cost_md, encoding="utf-8")
-            print(f"wrote {cost_out}", file=sys.stderr)
+    if args.write:
+        out = root / ".agents" / "artifacts" / "SESSION_CONTEXT.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")
+        print(f"wrote {out}", file=sys.stderr)
+        cost_md = (
+            "# SESSION_COST\n\n"
+            f"_Generated {ctx.generated_at} by session_context.py_\n\n"
+            "| Field | Value |\n|-------|-------|\n"
+            f"| tokens | `{ctx.tokens}` |\n"
+            f"| context tokens | `{ctx.context_tokens}` |\n"
+            f"| cost (USD) | `{ctx.cost_usd}` |\n"
+            f"| source | `{ctx.cost_source}` |\n\n"
+            "Record with `python3 scripts/session_context.py --record-tokens N "
+            "--record-context N --record-cost USD`. An `unknown` value means the "
+            "session metadata was not available; it is never fabricated.\n"
+        )
+        cost_out = root / ".agents" / "artifacts" / "SESSION_COST.md"
+        cost_out.write_text(cost_md, encoding="utf-8")
+        print(f"wrote {cost_out}", file=sys.stderr)
     return 0
 
 

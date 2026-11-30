@@ -113,7 +113,7 @@ SKIP_PATH_SUBSTR = (
 
 # Absolute home paths (not ~/ relative)
 ABS_HOME = re.compile(r"/home/[a-zA-Z0-9_-]+", re.I)
-WIN_HOME = re.compile(r"C:\\\\Users\\\\", re.I)
+WIN_HOME = re.compile(r"C:\\{1,2}Users\\{1,2}", re.I)
 INLINE_SECRET = re.compile(
     r"(?<![_\w])(password|secret|api_key|token)\s*=\s*['\"][^'\"]{6,}['\"]",
     re.I,
@@ -202,7 +202,21 @@ ALLOW_PREFIXES = (
 
 
 def _allowed_rel(rel: str) -> bool:
-    return any(a in rel for a in ALLOW_PREFIXES)
+    norm = rel.replace("\\", "/").lstrip("./")
+    name = Path(norm).name
+    for a in ALLOW_PREFIXES:
+        if a == "test_":
+            if name.startswith("test_"):
+                return True
+        elif a.endswith("/"):
+            if norm.startswith(a) or f"/{a}" in f"/{norm}":
+                return True
+        elif "/" in a:
+            if norm == a:
+                return True
+        elif name == a or norm == a:
+            return True
+    return False
 
 
 def _skip_path(rel: str, parts: tuple[str, ...]) -> bool:

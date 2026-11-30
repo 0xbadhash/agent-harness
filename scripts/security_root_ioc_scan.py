@@ -215,20 +215,28 @@ def scan_lockfile(path: Path) -> list[str]:
         data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
     except (OSError, json.JSONDecodeError):
         return hits
-    pkgs = data.get("packages") or data.get("dependencies") or {}
-    if not isinstance(pkgs, dict):
+    if not isinstance(data, dict):
         return hits
-    for k, v in pkgs.items():
-        if isinstance(v, dict):
-            name = v.get("name") or str(k).split("node_modules/")[-1]
-            ver = str(v.get("version") or "")
-        elif isinstance(v, str):
-            name = str(k)
-            ver = v.lstrip("^~=")
-        else:
-            continue
-        if name in MAL_SEED and ver == MAL_SEED[name]:
-            hits.append(f"{name}@{ver} in {path}")
+
+    def _walk_pkgs(pkgs: dict) -> None:
+        for k, v in pkgs.items():
+            if isinstance(v, dict):
+                name = v.get("name") or str(k).split("node_modules/")[-1]
+                ver = str(v.get("version") or "")
+                if name in MAL_SEED and ver == MAL_SEED[name]:
+                    hits.append(f"{name}@{ver} in {path}")
+                nested = v.get("dependencies")
+                if isinstance(nested, dict):
+                    _walk_pkgs(nested)
+            elif isinstance(v, str):
+                name = str(k)
+                ver = v.lstrip("^~=")
+                if name in MAL_SEED and ver == MAL_SEED[name]:
+                    hits.append(f"{name}@{ver} in {path}")
+
+    pkgs = data.get("packages") or data.get("dependencies") or {}
+    if isinstance(pkgs, dict):
+        _walk_pkgs(pkgs)
     return hits
 
 

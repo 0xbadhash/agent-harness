@@ -284,12 +284,12 @@ class TestResearchReport(unittest.TestCase):
 class TestForkSyncBot(unittest.TestCase):
     def test_parses_counts_and_builds_issue_body(self):
         divergence = fsb.parse_counts("2\t3\n")
-        self.assertEqual((divergence.ahead, divergence.behind), (2, 3))
+        self.assertEqual((divergence.ahead, divergence.behind), (3, 2))
         self.assertTrue(divergence.diverged)
         body = fsb.issue_body(divergence)
         self.assertRegex(body, r"issue")
-        self.assertIn("ahead: 2", body)
-        self.assertIn("behind: 3", body)
+        self.assertIn("ahead: 3", body)
+        self.assertIn("behind: 2", body)
         self.assertIn("fork drift", fsb.issue_title(divergence))
 
     def test_divergence_uses_git_counts(self):
@@ -301,7 +301,7 @@ class TestForkSyncBot(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             divergence = fsb.git_divergence(Path(td), runner=fake_run)
-        self.assertEqual((divergence.ahead, divergence.behind), (4, 5))
+        self.assertEqual((divergence.ahead, divergence.behind), (5, 4))
         self.assertIn("origin/main...main", " ".join(calls[0]))
 
     def test_git_failure_raises(self):

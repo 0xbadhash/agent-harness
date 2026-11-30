@@ -94,9 +94,22 @@ def render_note(event: dict) -> str:
     return "\n".join(lines)
 
 
+DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def note_path(event: dict) -> Path:
-    day = str(event.get("ended_at", ""))[:10] or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    return runs_dir() / day / f"{event['run_id']}.md"
+    raw_ended = str(event.get("ended_at", "") or "").strip()
+    if raw_ended:
+        day = raw_ended[:10]
+        if not DAY_RE.fullmatch(day):
+            raise SystemExit(f"bad ended_at date: {day!r}")
+    else:
+        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    base = runs_dir().resolve()
+    target = (base / day / f"{event['run_id']}.md").resolve()
+    if not target.is_relative_to(base):
+        raise SystemExit(f"note path escapes runs_dir: {target}")
+    return target
 
 
 def rebuild_index(day: Path) -> None:
@@ -119,9 +132,14 @@ def rebuild_index(day: Path) -> None:
 
 def process(event_path: Path, processed: Path) -> str:
     """Return a short status string; raise for manual resolution."""
-    event = json.loads(event_path.read_text(encoding="utf-8"))
+    try:
+        event = json.loads(event_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise SystemExit(f"bad json: {exc}") from exc
+    if not isinstance(event, dict):
+        raise SystemExit(f"event must be a JSON object, got {type(event).__name__}")
     run_id = event.get("run_id") or ""
-    if not RUN_ID_RE.match(run_id):
+    if not isinstance(run_id, str) or not RUN_ID_RE.match(run_id):
         raise SystemExit(f"bad run id: {run_id!r}")
     if event.get("verdict") not in VERDICTS:
         raise SystemExit(f"bad verdict: {event.get('verdict')!r}")
@@ -158,6 +176,8 @@ def process(event_path: Path, processed: Path) -> str:
     rebuild_index(target.parent)
 
     done = processed / event_path.name
+    if done.exists() and status.startswith("rev"):
+        done = processed / f"{event_path.stem}--{status}{event_path.suffix}"
     if not done.exists():
         fd = os.open(done, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:

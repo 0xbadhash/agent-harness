@@ -20,8 +20,11 @@ from pathlib import Path
 
 HARNESS = Path(__file__).resolve().parents[1]
 DEFAULT_PRODUCTS = HARNESS / "config" / "night_shift_products.yaml"
-FAIL_GATE = re.compile(r"^\|\s*`?([a-zA-Z0-9_]+)`?\s*\|\s*❌", re.MULTILINE)
-OVERALL_FAIL = re.compile(r"Overall:\s*\**\s*FAIL\b", re.IGNORECASE)
+FAIL_GATE = re.compile(
+    r"^\|\s*`?([a-zA-Z0-9_]+)`?(?:\s*\([^)]+\))?\s*\|\s*(?:❌|🟡)",
+    re.MULTILINE,
+)
+OVERALL_FAIL = re.compile(r"Overall:\s*\**\s*(?:FAIL|DEGRADED|RED_SUITE)\b", re.IGNORECASE)
 UNCHECKED_GATE = re.compile(r"^\s*-\s*\[\s*\]\s*`([a-zA-Z0-9_]+)`", re.MULTILINE)
 
 

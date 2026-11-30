@@ -23,8 +23,11 @@ from pathlib import Path
 HARNESS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HARNESS / "scripts"))
 DEFAULT_PRODUCTS = HARNESS / "config" / "night_shift_products.yaml"
-OVERALL_RE = re.compile(r"Overall:\s*\**\s*(PASS|FAIL)\b", re.IGNORECASE)
-FAIL_GATE = re.compile(r"^\|\s*`?([a-zA-Z0-9_]+)`?\s*\|\s*❌", re.MULTILINE)
+OVERALL_RE = re.compile(r"Overall:\s*\**\s*(PASS|FAIL|DEGRADED|RED_SUITE)\b", re.IGNORECASE)
+FAIL_GATE = re.compile(
+    r"^\|\s*`?([a-zA-Z0-9_]+)`?(?:\s*\([^)]+\))?\s*\|\s*(?:❌|🟡)",
+    re.MULTILINE,
+)
 
 
 @dataclass
@@ -51,7 +54,7 @@ def _load_products(path: Path) -> list[tuple[str, Path]]:
 
 
 def _status(root: Path) -> tuple[str, list[str]]:
-    for name in ("NIGHT_SHIFT_TODO.md", "NIGHT_SHIFT_REPORT.md"):
+    for name in ("NIGHT_SHIFT_REPORT.md", "NIGHT_SHIFT_TODO.md"):
         p = root / ".agents" / "artifacts" / name
         if not p.is_file():
             continue
@@ -181,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     results: list[RemediateResult] = []
     for pid, root in products:
         overall, _ = _status(root)
-        if pid in triage_fails or overall == "FAIL":
+        if pid in triage_fails or overall in ("FAIL", "DEGRADED", "RED_SUITE"):
             results.append(remediate_product(pid, root, dry_run=args.dry_run))
         elif not triage_fails and overall != "PASS":
             # unknown with no triage: skip unless explicitly fail

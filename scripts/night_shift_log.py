@@ -14,11 +14,11 @@ READINESS_HEADER_RE = re.compile(
     re.MULTILINE,
 )
 OVERALL_RE = re.compile(
-    r"^\*\*Overall:\*\*\s*(PASS|FAIL)\b",
+    r"^\*\*Overall:\*\*\s*(PASS|FAIL|DEGRADED|RED_SUITE)\b",
     re.MULTILINE,
 )
 TIMELINE_ROW_RE = re.compile(
-    r"^\|\s*(.+?)\s*\|\s*(PASS|FAIL)\s*\|\s*$",
+    r"^\|\s*(.+?)\s*\|\s*(PASS|FAIL|DEGRADED|RED_SUITE)\s*\|\s*$",
     re.MULTILINE,
 )
 

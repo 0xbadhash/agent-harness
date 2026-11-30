@@ -136,10 +136,11 @@ def rebuild_multi_summary(vault: Path, *, dry_run: bool) -> str:
         overall = "?"
         when = "—"
         if todo.is_file():
-            m = re.search(r"Overall:\s*\*\*(PASS|FAIL)\*\*", todo.read_text(encoding="utf-8", errors="replace"))
+            todo_text = todo.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r"Overall:\s*\*\*(PASS|FAIL|DEGRADED|RED_SUITE)\*\*", todo_text)
             if m:
                 overall = m.group(1)
-            m2 = re.search(r"at (\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC)", todo.read_text(encoding="utf-8", errors="replace"))
+            m2 = re.search(r"at \*{0,2}(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC)", todo_text)
             if m2:
                 when = m2.group(1)
         elif log.is_file():
@@ -149,7 +150,11 @@ def rebuild_multi_summary(vault: Path, *, dry_run: bool) -> str:
                 when = reps[0]["when"]
         if overall == "?" and not todo.is_file() and not log.is_file():
             continue
-        tag = "✅" if overall == "PASS" else ("❌" if overall == "FAIL" else "·")
+        tag = (
+            "✅"
+            if overall == "PASS"
+            else ("🟡" if overall == "DEGRADED" else ("❌" if overall in ("FAIL", "RED_SUITE") else "·"))
+        )
         rows.append(f"| {d.name} | {tag} {overall} | {when} |")
 
     now = datetime.now(UTC)

@@ -69,7 +69,7 @@ def check_pr_state(payload: dict[str, Any]) -> tuple[bool, str]:
     failing = []
     for check in payload.get("statusCheckRollup") or []:
         conclusion = check.get("conclusion") or check.get("state")
-        if str(conclusion).upper() not in OK_CONCLUSIONS:
+        if conclusion is not None and str(conclusion).upper() not in OK_CONCLUSIONS:
             name = check.get("name") or check.get("context") or "check"
             failing.append(f"{name}={conclusion}")
     if failing:

@@ -146,14 +146,8 @@ def _infra_required(repo: Path) -> bool:
             if data.get("vps_infra_ops") in (True, "true", "yes", "1", 1):
                 return True
             infra = data.get("infra")
-            if isinstance(infra, dict) and infra.get("required") in (
-                True,
-                "true",
-                "yes",
-                "1",
-                1,
-            ):
-                return True
+            if isinstance(infra, dict) and "required" in infra:
+                return infra.get("required") in (True, "true", "yes", "1", 1)
             if infra in (True, "true", "yes", "required"):
                 return True
     except Exception as exc:  # noqa: BLE001 — fall through to text scan

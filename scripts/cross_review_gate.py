@@ -39,7 +39,7 @@ CROSS_ARTIFACT = ROOT / ".agents" / "artifacts" / "CROSS_REVIEW.md"
 _UNSET = object()
 
 
-def _git_diff_stat(diff: str | None) -> tuple[list[str], int, int]:
+def _git_diff_stat(diff: str | None, *, root: Path = ROOT) -> tuple[list[str], int, int]:
     """Return (paths, total_line_churn, non_test_loc)."""
     cmd = ["git", "diff", "--numstat"]
     if diff:
@@ -47,7 +47,7 @@ def _git_diff_stat(diff: str | None) -> tuple[list[str], int, int]:
     else:
         # Three-dot merge-base range — matches review_scope / check_secrets_diff
         cmd.append("HEAD~1...HEAD")
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
+    r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=False)
     if r.returncode != 0:
         return [], 0, 0
     paths: list[str] = []
@@ -89,8 +89,9 @@ def has_cross_review_evidence(
     return False
 
 
-def is_large_diff(diff: str | None) -> tuple[bool, str]:
-    raw = _git_diff_stat(diff)
+def is_large_diff(diff: str | None, *, root: Path | None = None) -> tuple[bool, str]:
+    eff_root = ROOT if root is None else root
+    raw = _git_diff_stat(diff) if root is None else _git_diff_stat(diff, root=eff_root)
     # Accept legacy 2-tuple mocks (paths, churn) used in older product tests
     if isinstance(raw, tuple) and len(raw) == 2:
         paths, churn = raw
@@ -100,7 +101,7 @@ def is_large_diff(diff: str | None) -> tuple[bool, str]:
     else:
         paths, churn, non_test = raw
     n = len(paths)
-    prefixes = load_product_path_prefixes(ROOT)
+    prefixes = load_product_path_prefixes(eff_root)
     product = [p for p in paths if path_matches_product_prefixes(p, prefixes)]
     # Reconstruct a minimal baseline so thresholds match next_skill / review_scope
     baseline = ScopeBaseline(
@@ -117,7 +118,7 @@ def is_large_diff(diff: str | None) -> tuple[bool, str]:
         baseline,
         product_path_count=len(product),
         product_prefixes_configured=bool(prefixes),
-        product_root=ROOT,
+        product_root=eff_root,
     )
     if large:
         return True, detail
@@ -136,11 +137,11 @@ TODO_RE = re.compile(r"TODO(?!\s*\(|\s*:|\s*#)")
 AC_RE = re.compile(r"\bAC-(\d+)\b", re.IGNORECASE)
 
 
-def _added_lines(diff: str | None) -> list[tuple[str, str]]:
+def _added_lines(diff: str | None, *, root: Path = ROOT) -> list[tuple[str, str]]:
     """Return (path, added_line) for a git diff range."""
     cmd = ["git", "diff", "-U0"]
     cmd.append(diff or "HEAD~1...HEAD")
-    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
+    run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=False)
     if run.returncode != 0:
         return []
     out: list[tuple[str, str]] = []
@@ -153,10 +154,10 @@ def _added_lines(diff: str | None) -> list[tuple[str, str]]:
     return out
 
 
-def review_standards(diff: str | None = None) -> dict:
+def review_standards(diff: str | None = None, *, root: Path = ROOT) -> dict:
     """Axis 1 — code standards that do not depend on the spec."""
     findings: list[str] = []
-    for path, line in _added_lines(diff):
+    for path, line in _added_lines(diff, root=root):
         if BARE_EXCEPT_RE.match("+" + line):
             findings.append(f"{path}: bare `except:` swallows the cause")
         if TODO_RE.search(line) and not is_test_path(path):
@@ -173,22 +174,27 @@ def review_standards(diff: str | None = None) -> dict:
     }
 
 
-def _spec_path(spec: Path | None) -> Path | None:
+def _spec_path(spec: Path | None, *, root: Path = ROOT, pr_draft: Path | None = None) -> Path | None:
     if spec is not None:
         return spec if spec.is_file() else None
-    if PR_DRAFT.is_file():
-        match = re.search(r"\*\*Spec:\*\*\s*(\S+)", PR_DRAFT.read_text(encoding="utf-8"))
+    draft = pr_draft or (root / "PR_DRAFT.md")
+    if draft.is_file():
+        match = re.search(r"\*\*Spec:\*\*\s*(\S+)", draft.read_text(encoding="utf-8"))
         if match:
-            candidate = ROOT / match.group(1).strip().strip("`")
+            candidate = root / match.group(1).strip().strip("`")
             return candidate if candidate.is_file() else None
     return None
 
 
 def review_spec_fidelity(
-    diff: str | None = None, spec: Path | None = None
+    diff: str | None = None,
+    spec: Path | None = None,
+    *,
+    root: Path = ROOT,
+    pr_draft: Path | None = None,
 ) -> dict:
     """Axis 2 — does the change actually satisfy the linked spec?"""
-    path = _spec_path(spec)
+    path = _spec_path(spec, root=root, pr_draft=pr_draft)
     if path is None:
         return {
             "axis": SPEC_AXIS,
@@ -204,10 +210,15 @@ def review_spec_fidelity(
             "findings": [],
             "message": f"✅ spec axis clean ({path.name} has no AC-n)",
         }
-    changed = "\n".join(line for _, line in _added_lines(diff))
-    tests = "\n".join(
-        p.read_text(encoding="utf-8", errors="replace")
-        for p in ROOT.joinpath("tests").rglob("test_*.py")
+    changed = "\n".join(line for _, line in _added_lines(diff, root=root))
+    tests_dir = root / "tests"
+    tests = (
+        "\n".join(
+            p.read_text(encoding="utf-8", errors="replace")
+            for p in tests_dir.rglob("test_*.py")
+        )
+        if tests_dir.is_dir()
+        else ""
     )
     corpus = changed + "\n" + tests
     findings = [
@@ -228,19 +239,36 @@ def review_spec_fidelity(
 
 
 def review_axes(
-    diff: str | None = None, spec: Path | None = None
+    diff: str | None = None,
+    spec: Path | None = None,
+    *,
+    root: Path = ROOT,
+    pr_draft: Path | None = None,
 ) -> list[dict]:
-    return [review_standards(diff), review_spec_fidelity(diff, spec)]
+    return [
+        review_standards(diff, root=root),
+        review_spec_fidelity(diff, spec, root=root, pr_draft=pr_draft),
+    ]
 
 
 def evaluate(
     diff: str | None = None,
-    pr_draft: Path = PR_DRAFT,
+    pr_draft: Path | None = None,
     *,
     artifact: Path | None | object = _UNSET,
+    root: Path | None = None,
 ) -> dict:
-    large, detail = is_large_diff(diff)
-    evidence = has_cross_review_evidence(pr_draft, artifact=artifact)
+    eff_root = root.resolve() if root is not None else (
+        pr_draft.resolve().parent if pr_draft is not None else ROOT
+    )
+    eff_draft = pr_draft if pr_draft is not None else (eff_root / "PR_DRAFT.md")
+    eff_artifact: Path | None | object = (
+        (eff_root / ".agents" / "artifacts" / "CROSS_REVIEW.md")
+        if artifact is _UNSET
+        else artifact
+    )
+    large, detail = is_large_diff(diff, root=eff_root)
+    evidence = has_cross_review_evidence(eff_draft, artifact=eff_artifact)
     warn = large and not evidence
     return {
         "large": large,
@@ -262,8 +290,9 @@ def evaluate(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Soft cross_review gate for pr_review")
+    ap.add_argument("--root", type=Path, default=None, help="Product repository root")
     ap.add_argument("--diff", help="Git range (default HEAD~1...HEAD three-dot)")
-    ap.add_argument("--pr-draft", type=Path, default=PR_DRAFT)
+    ap.add_argument("--pr-draft", type=Path, default=None)
     ap.add_argument(
         "--strict",
         action="store_true",
@@ -278,11 +307,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--spec", type=Path, default=None, help="Linked Spec path")
     args = ap.parse_args(argv)
 
+    eff_root = args.root.resolve() if args.root is not None else (
+        args.pr_draft.resolve().parent if args.pr_draft is not None else ROOT
+    )
+    eff_draft = args.pr_draft if args.pr_draft is not None else (eff_root / "PR_DRAFT.md")
+
     if args.axis:
-        axes = review_axes(args.diff, args.spec) if args.axis == "both" else [
-            review_standards(args.diff)
+        axes = review_axes(args.diff, args.spec, root=eff_root, pr_draft=eff_draft) if args.axis == "both" else [
+            review_standards(args.diff, root=eff_root)
             if args.axis == STANDARDS_AXIS
-            else review_spec_fidelity(args.diff, args.spec)
+            else review_spec_fidelity(args.diff, args.spec, root=eff_root, pr_draft=eff_draft)
         ]
         for result in axes:
             print(result["message"])
@@ -292,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    result = evaluate(args.diff, args.pr_draft)
+    result = evaluate(args.diff, eff_draft, root=eff_root)
     print(result["message"])
     print(
         f"  large={result['large']} evidence={result['evidence']} ({result['detail']})"

@@ -41,6 +41,8 @@ ROOT_ALLOW = frozenset(
         "_attachments",
         "QA",
         "agent-memory",
+        "instruction-versions",
+        "rules",
     }
 )
 
@@ -53,13 +55,16 @@ PROJECT_FILE_ALLOW = frozenset(
         "decisions.md",
         "README.md",
         ".gitkeep",
+        "INDEX.md",
     }
 )
 
-PROJECT_DIR_ALLOW = frozenset({"docs", "_archive"})
+PROJECT_DIR_ALLOW = frozenset({"docs", "_archive", "challenges"})
 
 # Multi-product night-shift lives under agent-tasks/night-shift/ (ROOT_ALLOW free).
-SPECIAL_PROJECTS: dict[str, frozenset[str]] = {}
+SPECIAL_PROJECTS: dict[str, frozenset[str]] = {
+    "herm-config": frozenset({"README.md", "TODO.md", ".gitkeep", "INDEX.md"}),
+}
 
 # Built-in extras when product registry unavailable (mirrors common plugins)
 DEFAULT_EXTRA_DIRS: dict[str, frozenset[str]] = {

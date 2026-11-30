@@ -265,8 +265,9 @@ def _ticket_dir(root: Path, spec_path: Path, text: str) -> Path | None:
     match = TICKETS_LINE_RE.search(text)
     if match:
         raw = match.group(1).strip().strip("`")
-        candidate = (root / raw).resolve()
-        if candidate.is_dir() and str(candidate).startswith(str(root.resolve())):
+        resolved_root = root.resolve()
+        candidate = (resolved_root / raw).resolve()
+        if candidate.is_dir() and candidate.is_relative_to(resolved_root):
             return candidate
         return None
     sibling = spec_path.parent / spec_path.stem / "tickets"
@@ -364,8 +365,9 @@ def _plan_path(root: Path, text: str) -> Path | None:
     token = match.group(1).strip().strip("`")
     if token.lower() in {"none", "n/a", "na", "-", "archived"}:
         return None
-    path = (root / token).resolve()
-    if path.is_file() and str(path).startswith(str(Path(root).resolve())):
+    resolved_root = Path(root).resolve()
+    path = (resolved_root / token).resolve()
+    if path.is_file() and path.is_relative_to(resolved_root):
         return path
     return None
 
@@ -460,6 +462,18 @@ def check_feature_flag(text: str) -> tuple[bool, list[str]]:
     return True, [f"ok: feature flag named ({value[:60]})"]
 
 
+def _resolve_spec_path(root: Path, spec_id: str) -> Path | None:
+    """Resolve spec_id within root, rejecting paths escaping root."""
+    cand = (root / spec_id).resolve()
+    if cand.is_file() and cand.is_relative_to(root):
+        return cand
+    if Path(spec_id).is_absolute():
+        abs_cand = Path(spec_id).resolve()
+        if abs_cand.is_file() and abs_cand.is_relative_to(root):
+            return abs_cand
+    return None
+
+
 def check(
     root: Path,
     *,
@@ -486,6 +500,10 @@ def check(
     w = WAIVER_RE.search(draft)
     if w:
         waiver = w.group(1).lower()
+    elif m:
+        # PR_DRAFT.md declares a Spec without a waiver — do not let a stale
+        # waiver in pipeline.json bypass spec validation.
+        waiver = ""
     if m:
         spec_id = m.group(1).strip().strip("`")
 
@@ -498,13 +516,7 @@ def check(
         return True, msgs
 
     if spec_id:
-        # Relative to product root
-        cand = root / spec_id
-        spec_path: Path | None = None
-        if cand.is_file():
-            spec_path = cand
-        elif Path(spec_id).is_file():
-            spec_path = Path(spec_id)
+        spec_path = _resolve_spec_path(root, spec_id)
         if spec_path is None:
             msgs.append(f"fail: Spec path not found: {spec_id}")
             return False, msgs

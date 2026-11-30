@@ -48,10 +48,11 @@ def load_vault_config(product_root: Path | None = None) -> dict:
     for key in ("root_env", "default_root", "project_label", "dev_log_rel", "product_id"):
         m = re.search(rf"^\s*{key}:\s*(.+)$", text, re.MULTILINE)
         if m:
-            val = m.group(1).strip().strip("\"'")
-            # strip inline comments
+            val = m.group(1).strip()
+            # strip inline comments before unquoting so `"foo" # note` -> `foo`
             if " #" in val:
                 val = val.split(" #", 1)[0].rstrip()
+            val = val.strip("\"'")
             if key == "product_id":
                 cfg["product_id"] = val
                 if not cfg["project_label"]:
