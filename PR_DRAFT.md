@@ -3,6 +3,7 @@
 **Range:** `main..HEAD`
 
 **Spec:** .agents/specs/2026-11-28-qa-campaign-fix-plan.md
+**Spec waiver:** hotfix
 
 ## What Problem This Solves
 
@@ -21,8 +22,9 @@
 
 ## Evidence
 
-- `python3 -m pytest -q tests/test_challenge.py tests/test_enhancement_mechanisms.py tests/test_qa_campaign_group_a.py tests/test_qa_campaign_group_b.py tests/test_qa_campaign_group_c.py tests/test_qa_campaign_group_d.py` (`71 passed in 8.85s`)
+- `python3 -m pytest -q tests/test_challenge.py tests/test_enhancement_mechanisms.py tests/test_qa_campaign_group_a.py tests/test_qa_campaign_group_b.py tests/test_qa_campaign_group_c.py tests/test_qa_campaign_group_d.py` (`71 passed in 11.44s`)
 - `python3 scripts/product_smoke.py --root .` (`2 smoke step(s) passed`: `hardcodes`, `unit`)
+- `python3 scripts/validate.py full` (`9/9 gates passed`)
 - `python3 scripts/check_secrets_diff.py --base main --head HEAD` (`✅ secret scan clean (main...HEAD)`)
 - `.agents/artifacts/CODE_REVIEW.md`, `.agents/artifacts/CROSS_REVIEW.md`, `.agents/artifacts/BEHAVIOR_REPORT.md`
 
