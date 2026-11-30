@@ -55,6 +55,15 @@ TODO_RE = re.compile(r"\bTODO\b")
 TODO_OK_RE = re.compile(r"TODO\s*(?:\([^)]*\)|:\s*(?:#|https?://)|#\s*\d+)")
 COMMENT_RE = re.compile(r"^\s*(?:#|//|/\*|\*)\s?(.*)$")
 SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".sh"}
+SKIP_DIRS = {".venv", "venv", ".git", "__pycache__", "node_modules", "vendor", "dist", "build"}
+
+
+def _iter_source_files(root: Path) -> list[Path]:
+    return [
+        p
+        for p in root.rglob("*")
+        if p.suffix.lower() in SOURCE_SUFFIXES and not any(part in SKIP_DIRS for part in p.parts)
+    ]
 CONSTRAINT_RE = re.compile(
     r"\b(must|always|never|required|cannot|can't|should not|must not|"
     r"order|before|after|invariant)\b",
@@ -336,14 +345,7 @@ def main(argv: list[str] | None = None) -> int:
         targets = (
             [root / p for p in args.path]
             if args.path
-            else [
-                p
-                for p in root.rglob("*")
-                if p.suffix.lower() in SOURCE_SUFFIXES
-                and ".venv" not in p.parts
-                and ".git" not in p.parts
-                and "__pycache__" not in p.parts
-            ]
+            else _iter_source_files(root)
         )
         comments, code, ratio = ratio_report(root, targets)
         print(
@@ -359,14 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.diff:
             comment_rows = _comment_rows_from_diff(_diff_stdout(args.diff, root))
         else:
-            targets = [
-                p
-                for p in root.rglob("*")
-                if p.suffix.lower() in SOURCE_SUFFIXES
-                and ".venv" not in p.parts
-                and ".git" not in p.parts
-                and "__pycache__" not in p.parts
-            ]
+            targets = _iter_source_files(root)
             comment_rows = _comment_rows_from_paths(root, targets)
 
         findings = [(loc, kind, raw) for loc, kind, raw in comment_rows if kind]
@@ -394,14 +389,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"comment audit: {len(findings)} finding(s)")
         return 1 if failed else 0
 
-    paths = [
-        p
-        for p in root.rglob("*")
-        if p.suffix.lower() in SOURCE_SUFFIXES
-        and ".venv" not in p.parts
-        and ".git" not in p.parts
-        and "__pycache__" not in p.parts
-    ]
+    paths = _iter_source_files(root)
     rows = _finding_rows(root, paths)
     counts = _count_keys(rows)
 
