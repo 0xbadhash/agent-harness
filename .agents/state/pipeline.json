@@ -1,8 +1,8 @@
 {
   "card_id": null,
-  "phase": "ready_for_review",
+  "phase": "approved",
   "remediation": [],
-  "score": 75,
+  "score": 100,
   "spec_id": ".agents/specs/2026-11-28-runner-label-gate.md",
   "task": "T2088U runner-label gate (v1.5.2)",
   "updated_at": "2026-11-28T07:05Z",
