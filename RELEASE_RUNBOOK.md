@@ -1,12 +1,12 @@
-# Release runbook — v1.5.3 (Codex & Claude Code watcher lanes)
+# Release runbook — v1.5.5 (agy CLI backend for /challenge)
 
-**Version:** 1.5.3
+**Version:** 1.5.5
 **Date:** 2026-11-28
-**Spec:** `.agents/specs/2026-11-27-auto-review-relay.md`
-**Base:** `origin/main` at `7f955f5`
-**Head:** `main` (`5aed183` + release commit)
+**Spec waiver:** chore
+**Base:** `origin/main` at `2a17803`
+**Head:** `feat/challenge-agy-backend`
 
-This is a patch bump. Un-defers Codex and Claude Code in `deploy/auto-review-relay.py` under the single-writer tmux `--watch` rule (`HOOKED_HARNESSES = {"grok"}`), extends `STRONG_OPTION` for Codex's `›` glyph, and adds fixture-based watcher tests.
+This is a patch bump. Routes `/challenge` (`scripts/challenge.py` + `skills/challenge/SKILL.md`) through local Antigravity CLI (`agy -p`, authed as `jeanclaude.mansart@gmail.com`) by default (`gemini-4-carbon-high` round 1, `gemini-4-hydrogen-high` round 2), keeping GLM/DeepSeek behind `--backend api`.
 
 ## Smoke
 
@@ -15,9 +15,9 @@ This is a patch bump. Un-defers Codex and Claude Code in `deploy/auto-review-rel
 | hardcodes | `python3 scripts/product_smoke.py --root .` → `scripts/check_hardcodes.py` | 0 |
 | unit | `python3 scripts/product_smoke.py --root .` → `bash scripts/smoke_unit.sh` | 0 |
 | product smoke | `python3 scripts/product_smoke.py --root .` | 0 (2/2) |
-| web E2E | `python3 scripts/check_web_e2e.py --root .` | 0 (skipped: no website) |
+| web EE | `python3 scripts/check_web_e2e.py --root .` | 0 (skipped: no website) |
 | validate full | `python3 scripts/validate.py full` | 0 (9/9 gates) |
-| auto-review tests | `python3 -m pytest -q tests/test_auto_review_*.py` | 0 (36 passed) |
+| challenge + skill tests | `python3 -m pytest -q tests/test_challenge.py tests/test_skill_drift.py` | 0 (16 passed) |
 
 ## Infra
 
@@ -30,16 +30,16 @@ No infra surface. `product_plugin.yaml` has no infra skill and `traits.web` is f
 | hard_gates | `hard_gates.py --diff origin/main...HEAD` → pass |
 | pr_validator | `pr_validator.py --diff origin/main...HEAD` → score 100 (`approved`) |
 | smoke | 2/2 steps |
-| pytest | 36 passed (`tests/test_auto_review_*.py`) |
+| pytest | 16 passed (`tests/test_challenge.py`, `tests/test_skill_drift.py`) |
 | validate | `validate.py full` → 9/9 gates |
 | secrets | clean on `origin/main...HEAD` |
 
 ## Rollback
 
-Revert commit `5aed183` (`git revert 5aed183`) and re-run `python3 scripts/validate.py full`.
+Revert the squash-merge commit on `main` (`git revert <sha>`) and re-run `python3 scripts/validate.py full`.
 
 ## Things that look bad but are actually fine
 
-1. `codex` CLI is not installed on this host (`codex: command not found`), so its card fixture is derived from recorded prompt layout and verified via `AUTO_REVIEW_TMUX_FIXTURE`.
-2. `HOOKED_HARNESSES` remains `{"grok"}` so `--watch` acts as the single writer for both `claude` and `codex`.
+1. `call_glm` and `call_deepseek` remain in `scripts/challenge.py` behind `--backend api` as explicit fallback.
+2. `skills/challenge/SKILL.md` retains GLM/DeepSeek references in the `--backend api` section (also asserted by `tests/test_skill_drift.py`).
 3. `check_web_e2e.py` skips because `agent-harness` has no website/browser surface.
