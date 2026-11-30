@@ -4,6 +4,7 @@
 
 **Spec:** .agents/specs/2026-11-28-qa-campaign-fix-plan.md
 **Spec waiver:** hotfix
+edit_guard: allow_test_edits
 
 ## What Problem This Solves
 
