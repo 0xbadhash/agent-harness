@@ -184,6 +184,16 @@ class TestConstraintCheck(unittest.TestCase):
                 1,
             )
 
+    def test_skips_node_modules_and_vendor_dirs(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            vendor = root / "node_modules" / "pkg"
+            vendor.mkdir(parents=True)
+            (vendor / "index.js").write_text("// TODO: ship it\n", encoding="utf-8")
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+            rc = cca.main(["--root", str(root), "--baseline", str(root / "missing.json")])
+            self.assertEqual(rc, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
