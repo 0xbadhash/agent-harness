@@ -30,9 +30,17 @@ CFG = ROOT / "config" / "coverage_config.json"
 DEFAULT_JSON = ROOT / ".agents" / "artifacts" / "coverage.json"
 
 
+def _display_path(path: Path) -> str:
+    """Prefer a repo-relative path so gate logs stay portable across hosts."""
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def load_cfg(path: Path) -> dict[str, Any]:
     if not path.exists():
-        print(f"⚠️  {path} missing — using default 80%")
+        print(f"⚠️  {_display_path(path)} missing — using default 80%")
         return {"default": 80, "modules": {}, "fail_under": 80, "exclude": [], "source": ["scripts"]}
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if "default" not in cfg or not isinstance(cfg["default"], (int, float)):

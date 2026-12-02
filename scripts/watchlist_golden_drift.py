@@ -86,7 +86,7 @@ def sma50_band(expected: float, age_days: int) -> float:
 
 def age_days_of(date_s: str) -> int | None:
     try:
-        ts = time.mktime(datetime.strptime(date_s, "%Y-%m-%d").replace(tzinfo=UTC).timetuple())
+        ts = datetime.strptime(date_s, "%Y-%m-%d").replace(tzinfo=UTC).timestamp()
     except ValueError:
         return None
     return int((time.time() - ts) // 86400)
