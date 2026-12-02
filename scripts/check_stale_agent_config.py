@@ -91,7 +91,7 @@ def check(root: Path) -> tuple[bool, list[str]]:
         return True, ["ok: no agent-config to scan"]
 
 
-    # ship_skills SoT (ignore product-local policy copies of removed skills)
+    # ship_skills SoT (ignore product-local policy copies of skills absent from the harness)
     skills = _skill_dirs(root)
     removed: set[str] = set()
     rem_f = root / "config" / "removed_portable_skills.txt"

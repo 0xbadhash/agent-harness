@@ -971,7 +971,7 @@ def write_summary(
             bodies = existing[idx:] if idx >= 0 else existing
             _vw(log, header + chunk + bodies.lstrip())
         notes.append(f"vault log: {log}")
-        # cross-product TODO
+        # cross-product task list written beside the night-shift log
         todo_lines = [
             "# All products TODO (night_shift multi)",
             "",
