@@ -103,13 +103,24 @@ def main(argv: list[str] | None = None) -> int:
 
     spool = spool_dir()
     try:
+        import tempfile
+
         spool.mkdir(parents=True, exist_ok=True)
-        tmp = spool / f".{args.id}.tmp"
-        with tmp.open("w", encoding="utf-8") as fh:
-            json.dump(event, fh, ensure_ascii=False, indent=1)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, spool / f"{args.id}.json")
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(spool), prefix=f".{args.id}.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(event, fh, ensure_ascii=False, indent=1)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, spool / f"{args.id}.json")
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
     except OSError as exc:
         print(f"spool unwritable: {exc}", file=sys.stderr)
         return 3

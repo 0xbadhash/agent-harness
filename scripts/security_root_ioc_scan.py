@@ -370,11 +370,28 @@ def run_scan(
     }
 
 
+def _atomic_write(path: Path, text: str) -> None:
+    import os
+    import tempfile
+
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def write_artifacts(vault: Path, result: dict) -> tuple[Path, Path]:
     vault.joinpath("agent-tasks").mkdir(parents=True, exist_ok=True)
     jpath = vault / "agent-tasks" / "security-ioc-last.json"
     mpath = vault / "agent-tasks" / "security-ioc-status.md"
-    jpath.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    _atomic_write(jpath, json.dumps(result, indent=2) + "\n")
 
     st = result["status"]
     if st == "fail":
@@ -384,6 +401,7 @@ def write_artifacts(vault: Path, result: dict) -> tuple[Path, Path]:
     else:
         emoji = "🟡"
     lines = [
+        "---",
         "tags:",
         "  - type/ops",
         "  - domain/security",
@@ -455,7 +473,7 @@ def write_artifacts(vault: Path, result: dict) -> tuple[Path, Path]:
             "",
         ]
     )
-    mpath.write_text("\n".join(lines), encoding="utf-8")
+    _atomic_write(mpath, "\n".join(lines))
     return jpath, mpath
 
 

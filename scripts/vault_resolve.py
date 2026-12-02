@@ -40,13 +40,25 @@ def load_vault_config(product_root: Path | None = None) -> dict:
     if not plugin.is_file():
         return cfg
     text = plugin.read_text(encoding="utf-8")
-    # enabled
-    m = re.search(r"^\s*enabled:\s*(true|false|yes|no|1|0)\s*$", text, re.MULTILINE | re.IGNORECASE)
+    # enabled (prefer vault: section; strip inline # comments)
+    cfg["enabled_explicit"] = False
+    vault_sec_m = re.search(
+        r"(?ms)^vault:\s*\n((?:[ \t]+.*\n?|\s*\n)*)",
+        text,
+    )
+    sec_text = vault_sec_m.group(1) if vault_sec_m else text
+    m = re.search(
+        r"^\s*enabled:\s*(true|false|yes|no|1|0)(?:\s*#.*)?\s*$",
+        sec_text,
+        re.MULTILINE | re.IGNORECASE,
+    )
     if m:
         cfg["enabled"] = m.group(1).lower() in ("true", "yes", "1")
+        cfg["enabled_explicit"] = True
     # simple keys
     for key in ("root_env", "default_root", "project_label", "dev_log_rel", "product_id"):
-        m = re.search(rf"^\s*{key}:\s*(.+)$", text, re.MULTILINE)
+        search_in = text if key == "product_id" else sec_text
+        m = re.search(rf"^\s*{key}:\s*(.+)$", search_in, re.MULTILINE)
         if m:
             val = m.group(1).strip()
             # strip inline comments before unquoting so `"foo" # note` -> `foo`
@@ -120,7 +132,16 @@ def project_rel(product_root: Path | None = None, *parts: str) -> Path:
             "vault project_label is unset and the product root has no usable name; "
             "refusing to invent a project label"
         )
-    return Path("01-Projects") / label / Path(*parts) if parts else Path("01-Projects") / label
+    if parts:
+        for part in parts:
+            p = Path(part)
+            if p.is_absolute() or ".." in p.parts:
+                raise ValueError(f"unsafe path part in project_rel: {part!r}")
+        rel = Path("01-Projects") / label / Path(*parts)
+        if ".." in rel.parts or rel.parts[:2] != ("01-Projects", label):
+            raise ValueError(f"path escapes project directory: {rel}")
+        return rel
+    return Path("01-Projects") / label
 
 
 def resolve_vault_root(
@@ -135,6 +156,8 @@ def resolve_vault_root(
         # Explicit CLI vault still allowed (operator override)
         if cli_vault:
             return Path(str(cli_vault)).expanduser()
+        if cfg.get("enabled_explicit"):
+            return None
         # Plugins that omit `enabled:` but declare default_root still resolve
         if not (cfg.get("default_root") or "").strip():
             return None

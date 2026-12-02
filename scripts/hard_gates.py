@@ -526,15 +526,19 @@ def evaluate(
         except Exception as e:  # pragma: no cover
             violations.append(f"hard_gates: web_e2e check error: {e}")
 
+        def _append_gate_failures(gate_name: str, msgs: list[str]) -> None:
+            fail_msgs = [m for m in msgs if m.startswith("fail:")]
+            chosen = fail_msgs if fail_msgs else (msgs or ["failed"])
+            for msg in chosen:
+                violations.append(f"hard_gates: {gate_name} — {msg}")
+
         # Product traits → required test categories (web3 isolation, client_secrets, …)
         try:
             from check_product_traits import check as _traits
 
             tr_ok, tr_msgs = _traits(root)
             if not tr_ok:
-                for msg in tr_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: product_traits — {msg}")
+                _append_gate_failures("product_traits", tr_msgs)
             else:
                 skipped.append(
                     "product_traits (" + (tr_msgs[0] if tr_msgs else "ok") + ")"
@@ -552,9 +556,7 @@ def evaluate(
 
             o_ok, o_msgs = _outer(root, pr_draft, base=base_g, head=head_g)
             if not o_ok:
-                for msg in o_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: outer_loop — {msg}")
+                _append_gate_failures("outer_loop", o_msgs)
             else:
                 skipped.append(
                     "outer_loop (" + (o_msgs[0] if o_msgs else "ok") + ")"
@@ -571,9 +573,7 @@ def evaluate(
 
             st_ok, st_msgs = _stale(root)
             if not st_ok:
-                for msg in st_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: stale_agent_config — {msg}")
+                _append_gate_failures("stale_agent_config", st_msgs)
             else:
                 skipped.append(
                     "stale_agent_config (" + (st_msgs[0] if st_msgs else "ok") + ")"
@@ -586,9 +586,7 @@ def evaluate(
 
             eg_ok, eg_msgs = _eg(root, base=base_g, head=head_g)
             if not eg_ok:
-                for msg in eg_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: edit_guard — {msg}")
+                _append_gate_failures("edit_guard", eg_msgs)
             else:
                 skipped.append(
                     "edit_guard (" + (eg_msgs[0] if eg_msgs else "ok") + ")"
@@ -648,9 +646,7 @@ def evaluate(
 
             hy_ok, hy_msgs = _hygiene_check(root, require_clean=True)
             if not hy_ok:
-                for msg in hy_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: repo_hygiene — {msg}")
+                _append_gate_failures("repo_hygiene", hy_msgs)
             else:
                 skipped.append(
                     "repo_hygiene (" + (hy_msgs[0] if hy_msgs else "ok") + ")"
@@ -663,9 +659,7 @@ def evaluate(
 
             md_ok, md_msgs = _markdown_check(root)
             if not md_ok:
-                for msg in md_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: markdown_audit — {msg}")
+                _append_gate_failures("markdown_audit", md_msgs)
             else:
                 skipped.append(
                     "markdown_audit (" + (md_msgs[0] if md_msgs else "ok") + ")"
@@ -678,9 +672,7 @@ def evaluate(
 
             ti_ok, ti_msgs = _ignore_check(root)
             if not ti_ok:
-                for msg in ti_msgs:
-                    if msg.startswith("fail:"):
-                        violations.append(f"hard_gates: type_ignores — {msg}")
+                _append_gate_failures("type_ignores", ti_msgs)
             else:
                 skipped.append(
                     "type_ignores (" + (ti_msgs[0] if ti_msgs else "ok") + ")"

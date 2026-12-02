@@ -60,16 +60,29 @@ def _excluded(rel: str, exclude: list[str]) -> bool:
     return False
 
 
-def _module_threshold(rel: str, modules: dict[str, Any], default: float) -> float | None:
-    """Return min % for file, or None if skipped (threshold 0)."""
+def _best_module_match(
+    rel: str, modules: dict[str, Any]
+) -> tuple[str | None, float | None]:
+    """Longest-prefix module key and its threshold, or (None, None) if no match."""
     best_key = ""
-    best_val: float | None = default
+    best_val: float | None = None
     for prefix, thr in modules.items():
         p = str(prefix).replace("\\", "/").lstrip("./")
+        if not p:
+            continue
         if rel.startswith(p) or f"/{p}" in f"/{rel}":
             if len(p) >= len(best_key):
                 best_key = p
                 best_val = float(thr)
+    if not best_key:
+        return None, None
+    return best_key, best_val
+
+
+def _module_threshold(rel: str, modules: dict[str, Any], default: float) -> float | None:
+    """Return min % for file, or None if skipped (threshold 0)."""
+    key, thr = _best_module_match(rel, modules)
+    best_val: float | None = default if key is None else thr
     if best_val is not None and best_val <= 0:
         return None
     return best_val if best_val is not None else default
@@ -87,7 +100,8 @@ def enforce_coverage_json(
     msgs: list[str] = []
     totals = data.get("totals") or {}
     total_pct = float(totals.get("percent_covered") or 0.0)
-    fail_under = float(cfg.get("fail_under") or cfg["default"])
+    fail_under_raw = cfg.get("fail_under")
+    fail_under = float(cfg["default"] if fail_under_raw is None else fail_under_raw)
     if total_pct + 1e-9 < fail_under:
         msgs.append(f"❌ overall coverage {total_pct:.1f}% < fail_under {fail_under}%")
     else:
@@ -99,6 +113,7 @@ def enforce_coverage_json(
     default = float(cfg["default"])
     per_file = bool(cfg.get("per_file", False))
     mod_hits: dict[str, list[float]] = {}
+    mod_thrs: dict[str, float] = {}
 
     for fpath, meta in files.items():
         rel = str(fpath).replace("\\", "/")
@@ -111,13 +126,10 @@ def enforce_coverage_json(
             continue
         summary = meta.get("summary") or meta
         pct = float(summary.get("percent_covered") or 0.0)
-        key = "default"
-        for prefix in modules:
-            p = str(prefix).replace("\\", "/").lstrip("./")
-            if rel.startswith(p):
-                key = p
-                break
+        match_key, _ = _best_module_match(rel, modules)
+        key = match_key if match_key is not None else "default"
         mod_hits.setdefault(key, []).append(pct)
+        mod_thrs[key] = thr
         if per_file and pct + 1e-9 < thr:
             msgs.append(f"❌ {rel}: {pct:.1f}% < {thr}%")
 
@@ -125,7 +137,7 @@ def enforce_coverage_json(
         if not pcts:
             continue
         avg = sum(pcts) / len(pcts)
-        thr = float(modules.get(key, default)) if key != "default" else default
+        thr = mod_thrs[key]
         if thr <= 0:
             continue
         if avg + 1e-9 < thr:
