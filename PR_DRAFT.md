@@ -25,6 +25,12 @@ edit_guard: allow_test_edits
 - smoke: 2/2
 - hard_gates: clean after this draft
 
+## Things that look bad but are actually fine
+
+1. The comment text change looks like a product fork. It is the harness source, so the next install stops copying the flagged wording.
+2. `red_cmd` searches for a phrase that is supposed to be absent. A non-zero exit is the proof.
+3. `edit_guard: allow_test_edits` is set because the regression test was added in the same change as the reword.
+
 ## TDD
 
 red_cmd: `rg -n "copies of removed skills" scripts/check_stale_agent_config.py`
