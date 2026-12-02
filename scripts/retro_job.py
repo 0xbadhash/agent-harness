@@ -36,7 +36,7 @@ FINDING_RE = re.compile(
 FIX_RE = re.compile(r"^\s*Fix:\s*(.+)$", re.IGNORECASE)
 
 # Cluster labels are deliberately small and stable; the retro proposes one
-# ratchet sink per label instead of a generic "be more careful".
+# ratchet sink per label, not a generic "be more careful".
 CLUSTERS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("tests", re.compile(r"\b(test|pytest|coverage|regression|fixture)\b", re.I)),
     ("spec", re.compile(r"\b(spec|acceptance|ac-\d+|grill|glossary)\b", re.I)),

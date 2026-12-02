@@ -94,6 +94,24 @@ class TestJustificationAudit(unittest.TestCase):
         line = "# temporary shim, see scripts/check_repo_hygiene.py"
         self.assertIsNone(cca.classify_comment(line))
 
+    def test_shipped_harness_notes_stay_off_the_ratchet(self):
+        notes = {
+            "scripts/check_stale_agent_config.py": (
+                "ship_skills SoT (ignore product-local policy copies of skills absent from the harness)"
+            ),
+            "scripts/night_shift_all_lib.py": (
+                "cross-product task list written beside the night-shift log"
+            ),
+            "scripts/retro_job.py": 'ratchet sink per label, not a generic "be more careful".',
+        }
+        root = Path(__file__).resolve().parents[1]
+        for rel, snippet in notes.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            matched = [line for line in text.splitlines() if snippet in line]
+            self.assertTrue(matched, rel)
+            for line in matched:
+                self.assertIsNone(cca.classify_comment(line), line)
+
     def test_escape_hatch_in_added_diff_fails(self):
         with tempfile.TemporaryDirectory() as td:
             root = _repo(td)
