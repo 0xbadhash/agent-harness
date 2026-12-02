@@ -60,7 +60,11 @@ def load_products(path: Path | None) -> list[tuple[str, Path]]:
             continue
         line = line.lstrip("-").strip()
         pid, proot = line.split(":", 1)
-        rows.append((pid.strip(), Path(proot.strip().strip("\"'")).expanduser()))
+        pid_s = pid.strip()
+        proot_s = proot.strip().strip("\"'")
+        if (pid_s == "products" and not proot_s) or not pid_s or not proot_s:
+            continue
+        rows.append((pid_s, Path(proot_s).expanduser()))
     return rows
 
 
@@ -178,8 +182,12 @@ def main(argv: list[str] | None = None) -> int:
         b = (row["before"] or "-")[:12]
         a = (row["after"] or "-")[:12]
         print(f"| {row['id']} ({row['root']}) | {row['status']} | {b} | {a} | {row['commit'] or '-'} | {row['note'] or ''} |")
-    drift = [r for r in rows if r["status"] in ("DRIFT", "MISSING-FILE", "STUCK", "SYNCED-UNCOMMITTED")
-             and r["after"] != canonical_sha]
+    drift = [
+        r
+        for r in rows
+        if (r["status"] in ("DRIFT", "MISSING-FILE", "STUCK") and r["after"] != canonical_sha)
+        or r["status"] == "SYNCED-UNCOMMITTED"
+    ]
     missing_repo = [r for r in rows if r["status"] == "MISSING-REPO"]
     in_sync = sum(1 for r in rows if (r["after"] or "") == canonical_sha)
     print(f"summary: {in_sync}/{len(rows)} byte-identical to canonical; drift={len(drift)}"

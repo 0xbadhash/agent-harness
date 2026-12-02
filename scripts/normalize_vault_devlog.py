@@ -113,7 +113,10 @@ def _heading_datetime(heading: str) -> datetime | None:
         hh = int(hm.group(2) or 12) if hm.lastindex and hm.lastindex >= 2 else 12
         mm = int(hm.group(3) or 0) if hm.lastindex and hm.lastindex >= 3 else 0
         ss = int(hm.group(4) or 0) if hm.lastindex and hm.lastindex >= 4 else 0
-        return datetime(int(y), int(mo), int(d), hh, mm, ss, tzinfo=UTC)
+        try:
+            return datetime(int(y), int(mo), int(d), hh, mm, ss, tzinfo=UTC)
+        except ValueError:
+            return None
     return None
 
 
@@ -123,14 +126,17 @@ def _parse_sort_key(heading: str, body: str) -> datetime:
     if m:
         y = int(m.group(1)[:4])
         if y >= 2000:
-            return datetime(
-                y,
-                int(m.group(1)[5:7]),
-                int(m.group(1)[8:10]),
-                int(m.group(2)),
-                int(m.group(3)),
-                tzinfo=UTC,
-            )
+            try:
+                return datetime(
+                    y,
+                    int(m.group(1)[5:7]),
+                    int(m.group(1)[8:10]),
+                    int(m.group(2)),
+                    int(m.group(3)),
+                    tzinfo=UTC,
+                )
+            except ValueError:
+                pass
     hd = _heading_datetime(heading)
     if hd is not None:
         return hd
@@ -138,15 +144,55 @@ def _parse_sort_key(heading: str, body: str) -> datetime:
     return datetime(1970, 1, 1, tzinfo=UTC)
 
 
+def _fence_delim(line: str) -> str | None:
+    stripped = line.lstrip()
+    if stripped.startswith("```"):
+        return "```"
+    if stripped.startswith("~~~"):
+        return "~~~"
+    return None
+
+
 def _coerce_bare_lines(text: str) -> str:
-    """Turn bare 'YYYY-MM-DD — title' lines into ## headings when alone."""
+    """Turn bare 'YYYY-MM-DD — title' lines into ## headings when alone (outside fences)."""
     out: list[str] = []
+    fence: str | None = None
     for line in text.splitlines():
-        if BARE_RE.match(line) and not line.startswith("##"):
+        delim = _fence_delim(line)
+        if delim:
+            if fence is None:
+                fence = delim
+            elif fence == delim:
+                fence = None
+            out.append(line)
+            continue
+        if fence is None and BARE_RE.match(line) and not line.startswith("##"):
             out.append(f"## {line.strip()}")
         else:
             out.append(line)
     return "\n".join(out) + ("\n" if text.endswith("\n") else "")
+
+
+def _split_h2_outside_fences(rest: str) -> list[str]:
+    """Split rest into chunks starting with '^## ' outside fenced code blocks."""
+    chunks: list[str] = []
+    cur: list[str] = []
+    fence: str | None = None
+    for line in rest.splitlines(keepends=True):
+        delim = _fence_delim(line)
+        if delim:
+            if fence is None:
+                fence = delim
+            elif fence == delim:
+                fence = None
+        if fence is None and line.startswith("## ") and cur:
+            chunks.append("".join(cur))
+            cur = [line]
+        else:
+            cur.append(line)
+    if cur:
+        chunks.append("".join(cur))
+    return chunks
 
 
 def parse_entries(rest: str) -> tuple[list[Entry], list[str]]:
@@ -154,8 +200,7 @@ def parse_entries(rest: str) -> tuple[list[Entry], list[str]]:
     if not rest.strip():
         return [], []
     rest = _coerce_bare_lines(rest)
-    # split on ## starts
-    chunks = re.split(r"(?=^## )", rest, flags=re.MULTILINE)
+    chunks = _split_h2_outside_fences(rest)
     entries: list[Entry] = []
     unparsed: list[str] = []
     idx = 0
@@ -213,6 +258,9 @@ def normalize_text(text: str, project_id: str) -> str:
     coerced = _coerce_bare_lines(text)
     _old_header, rest = split_header_and_rest(coerced)
     entries, unparsed = parse_entries(rest)
+    if not entries and not unparsed and not rest.strip() and _old_header.strip():
+        # Headingless file: preserve non-empty content rather than deleting it
+        unparsed = [_old_header if _old_header.endswith("\n") else _old_header + "\n"]
     # newest first; same-day tie: lower orig_idx first (document order when
     # already newest-first — reverse=True on orig_idx alone flipped same-day rows)
     entries.sort(key=lambda e: (e.sort_key, -e.orig_idx), reverse=True)

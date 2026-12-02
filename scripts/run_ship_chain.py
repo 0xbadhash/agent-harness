@@ -202,7 +202,10 @@ def run_chain(
         for gate_name in ("check_harness_manifest.py", "check_daytime_wiring.py"):
             gate = SCRIPTS / gate_name
             if gate.is_file():
-                step(f"self:{gate_name}", [py, str(gate), "--root", str(root)])
+                if step(f"self:{gate_name}", [py, str(gate), "--root", str(root)]) != 0:
+                    _write_log(root, log, _phase(root))
+                    print(f"❌ self gate {gate_name} failed")
+                    return 1
 
     # hard gates
     hg = SCRIPTS / "hard_gates.py"
@@ -245,6 +248,12 @@ def run_chain(
         if step("set shipped", [py, str(ps), "--root", str(root), "set-phase", "shipped", "--score", "100"]) != 0:
             _write_log(root, log, phase)
             return 1
+
+    if stop_at == "shipped":
+        phase = _phase(root)
+        _write_log(root, log, phase)
+        print(f"✅ run_ship_chain stopped at phase={phase}")
+        return 0
 
     sync = root / "scripts" / "sync_docs_full.py"
     if sync.is_file():

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 try:
-    import yaml
+    import yaml  # type: ignore[import-untyped]  # owner=qa-campaign expires=2027-06-01
 except ImportError:  # pragma: no cover
     yaml = None
 
@@ -23,7 +23,10 @@ def load_plugin(product_root: Path) -> dict[str, Any]:
         return {}
     text = path.read_text(encoding="utf-8")
     if yaml is not None:
-        data = yaml.safe_load(text) or {}
+        try:
+            data = yaml.safe_load(text) or {}
+        except yaml.YAMLError:
+            return {}
         return data if isinstance(data, dict) else {}
     # Minimal fallback without PyYAML (stdlib only)
     return _parse_minimal_plugin(text)
@@ -38,8 +41,11 @@ def _parse_minimal_plugin(text: str) -> dict[str, Any]:
         re.MULTILINE,
     )
     if m:
-        prefs = re.findall(r"^[ \t]+-[ \t]+(\S+)\s*$", m.group(1), re.MULTILINE)
-        out["product_path_prefixes"] = prefs
+        prefs = [
+            re.sub(r"\s+#.*$", "", p).strip().strip("'\"")
+            for p in re.findall(r"^[ \t]+-[ \t]+(.+?)\s*$", m.group(1), re.MULTILINE)
+        ]
+        out["product_path_prefixes"] = [p for p in prefs if p]
 
     # review_scope: large_* integers (HSQ-1; stdlib when PyYAML absent)
     rsm = re.search(
@@ -170,12 +176,12 @@ def _parse_minimal_plugin(text: str) -> dict[str, Any]:
             we["surfaces"] = surfaces
         elif re.search(r"^[ \t]+surfaces:\s*\[\s*\]", section, re.MULTILINE):
             we["surfaces"] = []
-        if we:
-            out["web_e2e"] = we
         for key in ("comet_doc", "playwright_config", "e2e_dir", "base_url"):
             key_m = re.search(rf"^[ \t]+{key}:\s*(\S+)", section, re.MULTILINE)
             if key_m:
                 we[key] = key_m.group(1).strip().strip("'\"")
+        if we:
+            out["web_e2e"] = we
 
     # traits: web / web3 / client_secrets (true|false|auto)
     tm = re.search(

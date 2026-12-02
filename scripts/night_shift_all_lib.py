@@ -971,7 +971,7 @@ def write_summary(
             bodies = existing[idx:] if idx >= 0 else existing
             _vw(log, header + chunk + bodies.lstrip())
         notes.append(f"vault log: {log}")
-        # cross-product TODO
+        # cross-product action items
         todo_lines = [
             "# All products TODO (night_shift multi)",
             "",
@@ -1198,13 +1198,14 @@ def run(argv: list[str] | None = None) -> int:
         f"(parallel: wall→~slowest product, not sum)"
     )
 
+    scoped_only = bool(args.only)
     for n in write_summary(
-        vault_resolved, when, rows, args.dry_run, extra_sections=lint_sections
+        vault_resolved, when, rows, bool(args.dry_run or scoped_only), extra_sections=lint_sections
     ):
         print(n)
 
     # Reports already exist. Learning failure must not change the gate exit below.
-    if not args.no_promote:
+    if not args.no_promote and not scoped_only:
         try:
             _alarm_call(
                 lambda: refresh_fail_learning(

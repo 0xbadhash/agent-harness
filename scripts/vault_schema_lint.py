@@ -135,7 +135,9 @@ def load_night_shift_products(path: Path) -> dict[str, Path]:
             continue
         pid, proot = line.split(":", 1)
         pid = pid.strip()
-        proot = proot.strip().strip("\"'")
+        proot = re.sub(r"\s+#.*$", "", proot).strip().strip("\"'")
+        if (pid == "products" and not proot) or not pid or not proot:
+            continue
         p = Path(proot).expanduser()
         if not p.is_dir() and proot.startswith("~/"):
             alt = root / proot[2:]
@@ -322,7 +324,13 @@ def main() -> int:
         "- Per-product extras from `vault.extra_dirs` in product_plugin.yaml",
         "",
     ]
-    report.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    report_text = "\n".join(lines) + "\n"
+    try:
+        from vault_fs import write_text as _vw
+
+        _vw(report, report_text, vault_root=vault)
+    except ImportError:
+        report.write_text(report_text, encoding="utf-8")
     print(f"wrote {report}")
 
     for e in errors:

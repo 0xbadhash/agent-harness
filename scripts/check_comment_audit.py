@@ -189,12 +189,15 @@ def _finding_rows(root: Path, paths: list[Path]) -> list[tuple[str, str, str]]:
 def _findings_from_diff(stdout: str) -> list[str]:
     findings: list[str] = []
     path = ""
+    is_source = False
     for line in stdout.splitlines():
         if line.startswith("+++ b/"):
             path = line[6:]
-        elif line.startswith("+") and not line.startswith("+++"):
-            if Path(path).suffix.lower() not in SOURCE_SUFFIXES:
-                continue
+            is_source = Path(path).suffix.lower() in SOURCE_SUFFIXES
+        elif line.startswith("+++ /dev/null"):
+            path = ""
+            is_source = False
+        elif is_source and line.startswith("+") and not line.startswith("+++"):
             kind = classify_comment(line[1:])
             if kind:
                 findings.append(f"{path}: {kind}: {line[1:].strip()[:160]}")
