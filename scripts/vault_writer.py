@@ -150,18 +150,29 @@ def process(event_path: Path, processed: Path) -> str:
     sha = event.get("content_sha256", "")
 
     if target.exists():
-        existing = target.read_text(encoding="utf-8")
-        if sha and f"content_sha256: \"{sha}\"" in existing:
+        needle = f"content_sha256: \"{sha}\"" if sha else ""
+        if needle and needle in target.read_text(encoding="utf-8"):
             status = "resume"                      # complete the missing steps only
         else:
             n = 2
-            while (target.with_name(f"{run_id}--rev{n}.md")).exists():
+            resumed_rev = None
+            while True:
+                cand = target.with_name(f"{run_id}--rev{n}.md")
+                if not cand.exists():
+                    break
+                if needle and needle in cand.read_text(encoding="utf-8"):
+                    resumed_rev = cand
+                    break
                 n += 1
-            if n > MAX_REV:
-                raise SystemExit(f"{run_id}: more than {MAX_REV} revisions, manual resolution needed")
-            target = target.with_name(f"{run_id}--rev{n}.md")
-            rendered = rendered.replace("run_id: ", f"supersedes: {yaml_quote('previous')}\nrun_id: ", 1)
-            status = f"rev{n}"
+            if resumed_rev is not None:
+                target = resumed_rev
+                status = "resume"
+            else:
+                if n > MAX_REV:
+                    raise SystemExit(f"{run_id}: more than {MAX_REV} revisions, manual resolution needed")
+                target = target.with_name(f"{run_id}--rev{n}.md")
+                rendered = rendered.replace("run_id: ", f"supersedes: {yaml_quote('previous')}\nrun_id: ", 1)
+                status = f"rev{n}"
     else:
         status = "written"
 
@@ -206,9 +217,14 @@ def drain(stdout=sys.stdout) -> int:
             raise
 
         events = sorted(spool.glob("*.json"), key=lambda p: p.stat().st_mtime)
+        rc = 0
         for event_path in events:
             try:
                 status = process(event_path, processed)
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                print(f"vault-writer: drain skipped corrupt json run_id={event_path.stem} ({exc})", file=stdout)
+                rc = 4
+                continue
             except SystemExit as exc:
                 print(f"vault-writer: drain failed stage=render run_id={event_path.stem} exit=4 ({exc})", file=stdout)
                 return 4
@@ -218,7 +234,7 @@ def drain(stdout=sys.stdout) -> int:
             print(f"vault-writer: {event_path.stem} {status}", file=stdout)
         if not events:
             print("vault-writer: spool empty", file=stdout)
-    return 0
+    return rc
 
 
 def main(argv: list[str] | None = None) -> int:

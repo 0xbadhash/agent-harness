@@ -160,7 +160,7 @@ def _parse_release_runbook(path: Path) -> dict[str, str]:
         low = line.lower()
         if not line.strip().startswith("|"):
             continue
-        if "phpunit" in low and "check" not in low.split("|")[0].lower():
+        if "phpunit" in low and not re.match(r"^\|\s*(?:check|tool|gate)\s*\|", low.strip()):
             # row like | PHPUnit | 286 / 0 failures |
             if "phpunit" in (line.split("|")[1].strip().lower() if "|" in line else ""):
                 phpunit = _smoke_cell(line)
@@ -399,19 +399,40 @@ def _write_full(path: Path, content: str) -> None:
 def prepend_entry(dev_log: Path, content: str, *, init_header: bool = True) -> None:
     """Insert entry after file header (newest-first). Content should end with newline."""
     body = content if content.endswith("\n") else content + "\n"
-    if init_header and (not dev_log.is_file() or dev_log.stat().st_size == 0):
-        _write_full(dev_log, DEV_LOG_HEADER + body)
-        return
-    existing = ""
-    if dev_log.is_file():
-        try:
-            existing = dev_log.read_text(encoding="utf-8")
-        except OSError:
-            existing = ""
-    header, rest = split_header_and_rest(existing if existing else DEV_LOG_HEADER)
-    if not header.strip():
-        header = DEV_LOG_HEADER
-    _write_full(dev_log, header + body + ("\n" if body and rest and not body.endswith("\n\n") else "") + rest)
+    lock_path = dev_log.with_name(f".{dev_log.name}.lock")
+    lock_fh = None
+    try:
+        import fcntl as _fcntl
+
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        lock_fh = lock_path.open("a+", encoding="utf-8")
+        _fcntl.flock(lock_fh.fileno(), _fcntl.LOCK_EX)
+    except (ImportError, OSError):
+        if lock_fh is not None:
+            lock_fh.close()
+            lock_fh = None
+    try:
+        if init_header and (not dev_log.is_file() or dev_log.stat().st_size == 0):
+            _write_full(dev_log, DEV_LOG_HEADER + body)
+            return
+        existing = ""
+        if dev_log.is_file():
+            try:
+                existing = dev_log.read_text(encoding="utf-8")
+            except OSError:
+                existing = ""
+        header, rest = split_header_and_rest(existing if existing else DEV_LOG_HEADER)
+        if not header.strip():
+            header = DEV_LOG_HEADER
+        _write_full(dev_log, header + body + ("\n" if body and rest and not body.endswith("\n\n") else "") + rest)
+    finally:
+        if lock_fh is not None:
+            try:
+                import fcntl as _fcntl
+
+                _fcntl.flock(lock_fh.fileno(), _fcntl.LOCK_UN)
+            finally:
+                lock_fh.close()
 
 
 def build_entry(
@@ -468,11 +489,11 @@ def entry_exists(dev_log: Path, marker: str) -> bool:
     if not dev_log.is_file():
         return False
     text = dev_log.read_text(encoding="utf-8")
-    if marker in text:
-        return True
-    # also treat bare version without v
     alt = marker[1:] if marker.startswith("v") else f"v{marker}"
-    return alt in text
+    for candidate in (marker, alt):
+        if re.search(rf"(?m)(?:^|\s|—|-){re.escape(candidate)}(?:\s|$)", text):
+            return True
+    return False
 
 
 def _append_as_secondbrain(path: Path, content: str) -> None:
@@ -686,23 +707,24 @@ def main() -> int:
         print(f"✅ vault note prepended (newest-first): {dev_log}")
         return 0
 
-    try:
-        dev_log, entry, appended = sync_vault(vault, dry_run=args.dry_run, force=args.force)
-    except PermissionError as exc:
-        print(f"⚠️  VAULT SKIP: {exc}", file=sys.stderr)
-        return 0
-
     tag = _git_tag()
     runbook = _parse_release_runbook(RUNBOOK_PATH)
     version = runbook.get("version") or tag
     marker = _entry_marker(tag, version)
 
     if args.check:
+        dev_log = vault / _dev_log_rel()
         if entry_exists(dev_log, marker):
             print(f"✅ vault dev-log has entry for {marker}")
             return 0
         print(f"❌ vault dev-log missing entry for {marker}", file=sys.stderr)
         return 1
+
+    try:
+        dev_log, entry, appended = sync_vault(vault, dry_run=args.dry_run, force=args.force)
+    except PermissionError as exc:
+        print(f"⚠️  VAULT SKIP: {exc}", file=sys.stderr)
+        return 0
 
     if args.dry_run:
         print(entry, end="" if entry.endswith("\n") else "\n")

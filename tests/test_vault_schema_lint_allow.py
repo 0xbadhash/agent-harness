@@ -28,7 +28,7 @@ def _run(vault: Path, products: Path) -> int:
         "--products-file",
         str(products),
         "--report",
-        str(vault / "schema-lint-report.md"),
+        str(vault / "agent-tasks" / "schema-lint-report.md"),
         "--strict-warn",
     ]
     old = sys.argv
@@ -74,7 +74,7 @@ class TestVaultSchemaAllow(unittest.TestCase):
             products.write_text("", encoding="utf-8")
             rc = _run(vault, products)
             self.assertNotEqual(rc, 0)
-            report = (vault / "schema-lint-report.md").read_text(encoding="utf-8")
+            report = (vault / "agent-tasks" / "schema-lint-report.md").read_text(encoding="utf-8")
             self.assertIn("not-a-product", report)
             self.assertIn("not-allowed-root", report)
 
@@ -88,7 +88,7 @@ class TestVaultSchemaAllow(unittest.TestCase):
             products.write_text("", encoding="utf-8")
             rc = _run(vault, products)
             self.assertNotEqual(rc, 0)
-            report = (vault / "schema-lint-report.md").read_text(encoding="utf-8")
+            report = (vault / "agent-tasks" / "schema-lint-report.md").read_text(encoding="utf-8")
             self.assertIn("unexpected dir", report)
 
     def test_products_yaml_mission_feeds_path_is_portable(self) -> None:

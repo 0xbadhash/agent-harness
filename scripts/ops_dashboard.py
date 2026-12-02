@@ -707,7 +707,7 @@ def collect_vault_restic(vault: Path | None) -> tuple[list[Item], list[Item], li
                 "-u",
                 "vault-restic-night.service",
                 "--since",
-                expected.strftime("%Y-%m-%d %H:%M:%S"),
+                expected.strftime("%Y-%m-%d %H:%M:%S UTC"),
                 "--no-pager",
                 "-o",
                 "cat",

@@ -127,7 +127,7 @@ def detect_vault_root(path: Path, vault_root: Path | None = None) -> Path | None
             return None
     p = Path(path).resolve()
     cur = p if p.is_dir() else p.parent
-    for _ in range(12):
+    while True:
         if (cur / "01-Projects").is_dir() and (
             (cur / "agent-tasks").is_dir() or (cur / "wiki").is_dir()
         ):
@@ -155,7 +155,11 @@ def _load_label_extras() -> dict[str, set[str]]:
         if not line or line.startswith("#") or ":" not in line:
             continue
         pid, proot = line.split(":", 1)
-        proot_p = Path(proot.strip().strip("\"'")).expanduser()
+        pid = pid.strip()
+        proot_s = re.sub(r"\s+#.*$", "", proot).strip().strip("\"'")
+        if (pid == "products" and not proot_s) or not proot_s:
+            continue
+        proot_p = Path(proot_s).expanduser()
         plugin = proot_p / ".agents" / "product_plugin.yaml"
         if not plugin.is_file():
             continue
@@ -196,7 +200,7 @@ def check_write_allowed(
     # Logical ancestors decide the vault. Resolved parent and target must stay inside it.
     logical_root = None
     cursor = given
-    for _ in range(12):
+    while True:
         probe = cursor if cursor.exists() and not cursor.is_symlink() else None
         if probe is not None:
             logical_root = detect_vault_root(probe, vault_root=vault_root)
@@ -318,9 +322,10 @@ def _under_detected_vault(path: Path) -> bool:
 def _sudo_tee(path: Path, content: str, user: str) -> bool:
     if not _under_detected_vault(path):
         return False
+    resolved = Path(path).expanduser().resolve()
     try:
         proc = subprocess.run(
-            ["sudo", "-n", "-u", user, "tee", str(path)],
+            ["sudo", "-n", "-u", user, "tee", "--", str(resolved)],
             input=content.encode("utf-8"),
             capture_output=True,
             check=False,
@@ -428,10 +433,11 @@ def append_text(
             raise
     if not _under_detected_vault(path):
         raise PermissionError(remediation_hint(path))
+    resolved = Path(path).expanduser().resolve()
     for user in VAULT_USER_CANDIDATES:
         try:
             proc = subprocess.run(
-                ["sudo", "-n", "-u", user, "tee", "-a", str(path)],
+                ["sudo", "-n", "-u", user, "tee", "-a", "--", str(resolved)],
                 input=data.encode(encoding),
                 capture_output=True,
                 check=False,
