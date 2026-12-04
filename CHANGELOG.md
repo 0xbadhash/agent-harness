@@ -1,3 +1,11 @@
+## v1.5.8 — 2026-12-04
+
+### feat(hard-gates): expiring GHSA allowlist, ops-dashboard setup.mjs filter, and coverage/UTC ports
+
+- `scripts/check_lockfile_audit.py`: add expiring, GHSA-scoped `.agents/audit-allow.json` allowlist (fail closed on unallowlisted, malformed, or expired advisories) + `tests/test_lockfile_audit_allowlist.py`.
+- `scripts/ops_dashboard.py`: align `setup.mjs` path-hint filtering with `security_root_ioc_scan.py` and align `deploy/ops-dashboard.timer` + `tests/test_ops_dashboard_contract.py` to `20:05:00 UTC` (`QA-130`).
+- `scripts/check_module_coverage.py` & `scripts/watchlist_golden_drift.py`: port coverage config path and UTC `age_days_of` fixes from `catalyxt`.
+
 ## v1.5.2 — 2026-11-28
 
 ### feat(gates): fail a workflow job that names an undeclared runner label

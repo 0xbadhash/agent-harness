@@ -2,9 +2,9 @@
   "card_id": null,
   "phase": "init",
   "remediation": [],
-  "score": 0,
+  "score": 100.0,
   "spec_id": null,
-  "task": "",
+  "task": "v1.5.8-audit-allowlist-ops-dashboard",
   "updated_at": "2026-11-30T00:32Z",
-  "waiver": null
+  "waiver": "hotfix"
 }

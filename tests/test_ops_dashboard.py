@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -52,6 +54,23 @@ class TestOpsDashboard(unittest.TestCase):
         glance_i = md.find("## At a glance")
         self.assertIn("![[agent-tasks/SUBSTACK]]", md[sub_i:glance_i])
         self.assertIn("![[agent-tasks/SCOUT]]", md[scout_i:sub_i])
+
+    def test_collect_security_setup_mjs_path_filtering(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            benign = tmp / "catalyxt-website/node_modules/motion-dom/dist/es/gestures/utils/setup.mjs"
+            benign.parent.mkdir(parents=True)
+            benign.write_text("export {};\n", encoding="utf-8")
+            with mock.patch.object(Path, "home", return_value=tmp):
+                _, _, fail = od.collect_security(quick=False)
+                self.assertEqual(fail, [])
+
+                suspect = tmp / "catalyxt-website/node_modules/keyv/setup.mjs"
+                suspect.parent.mkdir(parents=True)
+                suspect.write_text("export {};\n", encoding="utf-8")
+                _, _, fail = od.collect_security(quick=False)
+                self.assertEqual(len(fail), 1)
+                self.assertIn("keyv/setup.mjs", fail[0].summary)
 
 
 if __name__ == "__main__":

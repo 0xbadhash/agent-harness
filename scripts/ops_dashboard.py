@@ -425,6 +425,45 @@ def collect_kanban(vault: Path | None) -> tuple[list[Item], list[Item]]:
     return att, todos
 
 
+_SETUP_MJS_HINTS = ("keyv", "flat-cache", "file-entry-cache", "cacheable")
+
+
+def _is_suspect_payload(pat: str, path: Path) -> bool:
+    if pat != "setup.mjs":
+        return True
+    s = str(path).lower()
+    return any(h in s for h in _SETUP_MJS_HINTS)
+
+
+def _scan_root_security(
+    root: Path, quick: bool, bad_found: list[str], payload_found: list[str]
+) -> None:
+    if not root.is_dir():
+        return
+    for lock in root.rglob("package-lock.json"):
+        if "node_modules" in lock.parts:
+            continue
+        try:
+            data = json.loads(lock.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        pkgs = data.get("packages") or {}
+        for k, v in pkgs.items():
+            if not isinstance(v, dict):
+                continue
+            name = v.get("name") or k.split("node_modules/")[-1]
+            ver = v.get("version") or ""
+            if name in MAL_SEED and ver == MAL_SEED[name]:
+                bad_found.append(f"{name}@{ver} in {lock}")
+    if not quick:
+        for pat in ("setup.mjs", "Math_Symbol.js", "math_init.js"):
+            for p in root.rglob(pat):
+                if ".git" in p.parts:
+                    continue
+                if _is_suspect_payload(pat, p):
+                    payload_found.append(str(p))
+
+
 def collect_security(
     quick: bool, vault: Path | None = None
 ) -> tuple[list[Item], list[Item], list[Item]]:
@@ -441,30 +480,7 @@ def collect_security(
     bad_found: list[str] = []
     payload_found: list[str] = []
     for root in roots:
-        if not root.is_dir():
-            continue
-        for lock in root.rglob("package-lock.json"):
-            if "node_modules" in lock.parts:
-                continue
-            try:
-                data = json.loads(lock.read_text(encoding="utf-8", errors="replace"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            pkgs = data.get("packages") or {}
-            for k, v in pkgs.items():
-                if not isinstance(v, dict):
-                    continue
-                name = v.get("name") or k.split("node_modules/")[-1]
-                ver = v.get("version") or ""
-                if name in MAL_SEED and ver == MAL_SEED[name]:
-                    bad_found.append(f"{name}@{ver} in {lock}")
-        # payload filenames (shallow)
-        if not quick:
-            for pat in ("setup.mjs", "Math_Symbol.js", "math_init.js"):
-                for p in root.rglob(pat):
-                    if ".git" in p.parts:
-                        continue
-                    payload_found.append(str(p))
+        _scan_root_security(root, quick, bad_found, payload_found)
 
     # home-level payload hunt limited
     for pat in ("Math_Symbol.js", "gh-token-monitor.sh", "gh-token-monitor.service"):
