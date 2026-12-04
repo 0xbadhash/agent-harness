@@ -1,7 +1,7 @@
-# Release runbook — v1.5.7 (comment ratchet hotfix)
+# Release runbook — v1.5.8 (audit allowlist + ops-dashboard setup.mjs filter + coverage/UTC ports)
 
-**Version:** 1.5.7
-**Date:** 2026-12-02
+**Version:** 1.5.8
+**Date:** 2026-12-04
 **Spec waiver:** hotfix
 **Base:** `origin/main` at `e3101dd` (PR #82)
 
