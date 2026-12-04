@@ -1,8 +1,8 @@
 {
   "card_id": null,
-  "phase": "ready_for_review",
+  "phase": "approved",
   "remediation": [],
-  "score": 0,
+  "score": 100.0,
   "spec_id": null,
   "task": "v1.5.8-audit-allowlist-ops-dashboard",
   "updated_at": "2026-11-30T00:32Z",
