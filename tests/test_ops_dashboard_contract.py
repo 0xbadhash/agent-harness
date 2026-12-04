@@ -21,7 +21,7 @@ BASE_CALENDARS = (
 FOUR_CALENDAR_MARKS = (
     "01:00:00 UTC",
     "12:00:00 UTC",
-    "19:45:00 UTC",
+    "20:05:00 UTC",
     "23:45:00 UTC",
 )
 
@@ -104,7 +104,7 @@ class TestOpsDashboardContract(unittest.TestCase):
         for mark in (
             "01:00:00 UTC",
             "12:00:00 UTC",
-            "19:45:00 UTC",
+            "20:05:00 UTC",
             "23:45:00 UTC",
         ):
             self.assertIn(mark, text)
