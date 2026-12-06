@@ -6,6 +6,10 @@ Reads:
   - each product ``.agents/product_plugin.yaml`` vault.project_label + vault.extra_dirs
   - optional vault-local ``agent-tasks/vault-schema.local.yaml`` (extra allowed roots)
 
+Example plugin labels (``PLACEHOLDER_PROJECTS``) are not fleet products. A vault
+folder with one of those names is noted and its children still use the project
+allowlists. Any other unregistered name is an error.
+
 Exit 1 if any ERROR. WARN fails by default (strict-warn).
 Opt out: --no-strict-warn or VAULT_SCHEMA_STRICT_WARN=0.
 
@@ -69,6 +73,11 @@ SPECIAL_PROJECTS: dict[str, set[str]] = {
     # Files-only; created W1 forensic 2026-10-20. Enable plugin only with CEO stamp.
     "herm-config": {"README.md", "TODO.md", ".gitkeep", "INDEX.md"},
 }
+
+# Same ids night_shift_readiness refuses to treat as a fleet product_id
+# (product_plugin.example.yaml and docs/night-shift.md). Kept here so a vault
+# folder left by the example plugin does not fail the fleet schema gate.
+PLACEHOLDER_PROJECTS = frozenset({"product", "my-product", "example-api", "example"})
 
 
 def _load_yamlish_list_block(text: str, key: str) -> list[str]:
@@ -189,6 +198,7 @@ def main() -> int:
 
     errors: list[str] = []
     warns: list[str] = []
+    notes: list[str] = []
 
     # --- Root allowlist ---
     for child in sorted(vault.iterdir()):
@@ -246,12 +256,16 @@ def main() -> int:
                 continue
 
             if label not in label_to_extra and label not in label_to_pid:
-                # folder without registered product
-                errors.append(
-                    f"01-Projects/{label}/: no product_plugin registration "
-                    f"(not in {products_file.name} / project_label)"
-                )
-                continue
+                if label in PLACEHOLDER_PROJECTS:
+                    notes.append(
+                        f"01-Projects/{label}/: placeholder label, not a fleet product"
+                    )
+                else:
+                    errors.append(
+                        f"01-Projects/{label}/: no product_plugin registration "
+                        f"(not in {products_file.name} / project_label)"
+                    )
+                    continue
 
             extras = label_to_extra.get(label, set())
             allowed_dirs = PROJECT_DIR_ALLOW | extras
@@ -310,6 +324,12 @@ def main() -> int:
     if warns:
         for w in warns:
             lines.append(f"- ⚠️ {w}")
+    else:
+        lines.append("_None._")
+    lines += ["", "## Notes", ""]
+    if notes:
+        for note in notes:
+            lines.append(f"- {note}")
     else:
         lines.append("_None._")
     lines += [
