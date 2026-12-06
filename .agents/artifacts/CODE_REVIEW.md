@@ -21,7 +21,7 @@
 
 ## Secrets
 
-`python3 scripts/check_secrets_diff.py` to be run on `main...HEAD` after commit. No credentials in the diff.
+`python3 scripts/check_secrets_diff.py --base main --head HEAD` → secret scan clean.
 
 ## Findings
 
