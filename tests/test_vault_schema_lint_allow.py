@@ -78,6 +78,41 @@ class TestVaultSchemaAllow(unittest.TestCase):
             self.assertIn("not-a-product", report)
             self.assertIn("not-allowed-root", report)
 
+    def test_placeholder_my_product_is_noted_not_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            vault = root / "vault"
+            placeholder = vault / "01-Projects" / "my-product"
+            (placeholder / "challenges").mkdir(parents=True)
+            (placeholder / "challenges" / "note.md").write_text("# c\n", encoding="utf-8")
+            (placeholder / "decisions.md").write_text("# d\n", encoding="utf-8")
+            products = root / "night_shift_products.yaml"
+            products.write_text("", encoding="utf-8")
+            self.assertEqual(_run(vault, products), 0)
+            report = (vault / "schema-lint-report.md").read_text(encoding="utf-8")
+            self.assertIn("placeholder label, not a fleet product", report)
+            self.assertNotIn("no product_plugin registration", report)
+
+    def test_placeholder_rejects_an_undeclared_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            vault = root / "vault"
+            rogue = vault / "01-Projects" / "example-api" / "secrets"
+            rogue.mkdir(parents=True)
+            products = root / "night_shift_products.yaml"
+            products.write_text("", encoding="utf-8")
+            rc = _run(vault, products)
+            self.assertNotEqual(rc, 0)
+            report = (vault / "schema-lint-report.md").read_text(encoding="utf-8")
+            self.assertIn("undeclared directory", report)
+            self.assertIn("example-api", report)
+
+    def test_placeholder_names_are_the_example_plugin_ids(self) -> None:
+        self.assertEqual(
+            vsl.PLACEHOLDER_PROJECTS,
+            frozenset({"product", "my-product", "example-api", "example"}),
+        )
+
     def test_herm_config_rejects_a_subdirectory(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

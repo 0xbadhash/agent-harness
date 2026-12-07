@@ -1,7 +1,7 @@
 # AUTOMATION-READINESS
 
 **Marker:** AUTOMATION-READY
-**Recorded:** 2026-11-27T06:22:39Z
+**Recorded:** 2026-12-06T03:40:36Z
 **Owner:** 0xbadhash
 
 The outer loop may run only while this artifact passes.
@@ -12,6 +12,6 @@ The outer loop may run only while this artifact passes.
 - ok: suppressions
 - ok: corrections mapped
 - ok: behavior artifact present
-- ok: coverage 47.8% fresh
+- ok: coverage 55.4% fresh
 - ok: owner 0xbadhash
 - ok: automation readiness proven
