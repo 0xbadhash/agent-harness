@@ -71,9 +71,10 @@ for url in "${URLS[@]:1}"; do
   fi
 done
 
-exit "$rc"
-
-# Compact summary for ops (avoid hauling raw HTML into night/ship loops)
+# Compact summary for ops (avoid hauling raw HTML into night/ship loops).
+# Runs before exit so a non-zero ZAP status still leaves a written summary.
 if [[ -f "$ROOT/scripts/zap_summarize.py" ]]; then
   python3 "$ROOT/scripts/zap_summarize.py" --dir "$REPORT_DIR" --write || true
 fi
+
+exit "$rc"
