@@ -1,21 +1,28 @@
-# Release runbook — v1.5.8 (audit allowlist + ops-dashboard setup.mjs filter + coverage/UTC ports)
+# Release runbook — v1.5.9
 
-**Version:** 1.5.8
-**Date:** 2026-12-04
-**Spec waiver:** hotfix
-**Base:** `origin/main` at `e3101dd` (PR #82)
-
-Three harness comments no longer classify as history or todo. Product installs of v1.5.6 copied `removed`, `instead of`, and a bare `TODO`, which failed empty-floor comment audit.
+**Version:** 1.5.9
+**Date:** 2026-12-09
 
 ## Smoke
 
 | Step | Command | Exit |
 |------|---------|------|
-| product smoke | `python3 scripts/product_smoke.py --root .` | 0 (2/2) |
-| validate full | `python3 scripts/validate.py full` | 0 (9/9) |
-| pytest | `python3 -m pytest -q` | 703 passed, 3 skipped, 11 subtests |
-| comment pin | `tests/test_comment_audit.py::TestJustificationAudit::test_shipped_harness_notes_stay_off_the_ratchet` | passed |
+| product_smoke | `python3 scripts/product_smoke.py --root .` | 0 |
+| check_web_e2e | `python3 scripts/check_web_e2e.py --root .` | 0 |
+| validate | `python3 scripts/validate.py full` | 0 |
+
+## Evidence pack
+
+- `product_smoke`: passed
+- `check_web_e2e`: passed
+- `validate.py full`: passed
 
 ## Rollback
 
-Reset to `v1.5.6` (`0141b24` plus the later audit skip commit is `e3101dd`'s parent). The comment text is the only behavior change, and it is wording.
+Revert `v1.5.9` on `main` and re-run `python3 scripts/product_smoke.py --root .`.
+
+## Things that look bad but are actually fine
+
+1. `RELEASE_RUNBOOK.md` was updated for `v1.5.9` during `/release_mgmt`.
+2. `/sync_docs` stamps `README.md`, `PRODUCT.md`, and resets `pipeline.json` to `init`.
+3. `PORTFOLIO_INSTALL=0` was set to avoid churning freshly released repos.

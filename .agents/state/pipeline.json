@@ -1,8 +1,8 @@
 {
   "card_id": null,
-  "phase": "approved",
+  "phase": "shipped",
   "remediation": [],
-  "score": 100,
+  "score": 100.0,
   "spec_id": null,
   "task": "night-shift-placeholder-label",
   "updated_at": "2026-11-30T00:32Z",
