@@ -1,3 +1,10 @@
+## v1.5.9 — 2026-12-09
+
+### fix(night,zap): vault schema placeholder lint and ZAP summary exit order
+
+- `scripts/vault_schema_lint.py` (#85): note example vault project labels (`my-product`) in schema lint.
+- `scripts/zap_summarize.py` (#86): run `zap_summarize.py` before exit `rc`.
+
 ## v1.5.8 — 2026-12-04
 
 ### feat(hard-gates): expiring GHSA allowlist, ops-dashboard setup.mjs filter, and coverage/UTC ports
