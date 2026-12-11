@@ -46,7 +46,9 @@ def _load_products(path: Path) -> list[tuple[str, Path]]:
         if not line or line.startswith("#") or ":" not in line:
             continue
         pid, raw = line.split(":", 1)
-        out.append((pid.strip(), Path(os.path.expanduser(raw.strip())).resolve()))
+        pid = pid.strip().lstrip("- ").strip().strip("'\"")
+        raw_path = raw.strip().strip("'\"")
+        out.append((pid, Path(os.path.expanduser(raw_path)).resolve()))
     return out
 
 
@@ -253,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
                     r.notes = f"skip install (version match); protect_drift={len(r.protect_drift)}"
                 continue
             rc = _install(r.root)
-            note = _git_commit_push(r.root, push=args.push)
+            note = _git_commit_push(r.root, push=args.push) if rc == 0 else "skip commit (install failed)"
             force_s = " force" if args.force else ""
             r.notes = f"install{force_s} rc={rc}; {note}"
             # refresh version

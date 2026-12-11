@@ -122,14 +122,14 @@ RUNTIME_DEFAULT: dict[str, Any] = {
 PYTHON_POLICIES = ("venv", "harness")
 EXIT_INTERPRETER_MISSING = 3
 EXIT_PORT_LOCK_TIMEOUT = 125
-PORT_LOCK_TIMEOUT_S = int(os.environ.get("NIGHT_SHIFT_PORT_LOCK_TIMEOUT", "5400"))
+PORT_LOCK_TIMEOUT_S = int(os.environ.get("NIGHT_SHIFT_PORT_LOCK_TIMEOUT") or "5400")
 # jobs=10 on 2026-11-01 left nine products past this wall (exit 124) while CPU
 # stayed ~10 min. Default workers stay at 2 so the timer unit, which passes no
 # --jobs, does not stampede. Override with NIGHT_SHIFT_JOBS or --jobs.
-DEFAULT_JOBS = int(os.environ.get("NIGHT_SHIFT_JOBS", "2"))
+DEFAULT_JOBS = int(os.environ.get("NIGHT_SHIFT_JOBS") or "2")
 # 3600 was shorter than validate_full + product_smoke + coverage on this host
 # (2026-11-01 agent-harness alone still exit 124). 7200 covers that sum.
-PRODUCT_TIMEOUT_S = int(os.environ.get("NIGHT_SHIFT_PRODUCT_TIMEOUT", "7200"))
+PRODUCT_TIMEOUT_S = int(os.environ.get("NIGHT_SHIFT_PRODUCT_TIMEOUT") or "7200")
 
 
 def default_jobs() -> int:
@@ -700,8 +700,12 @@ def attach_fail_hints(row: dict, stdout_text: str = "") -> dict:
 
 def _atomic_write(final: Path, write_fn) -> None:
     """Write via a sibling temp file and ``os.replace``. A failed write is not renamed."""
+    import tempfile
+
     final.parent.mkdir(parents=True, exist_ok=True)
-    tmp = final.with_name(final.name + ".tmp")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{final.name}.", suffix=".tmp", dir=final.parent)
+    os.close(fd)
+    tmp = Path(tmp_name)
     try:
         write_fn(tmp)
         os.replace(tmp, final)

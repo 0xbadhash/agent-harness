@@ -60,7 +60,7 @@ def validate_merge_danger(text: str) -> tuple[bool, str]:
 def _validate_section_9(pr_draft: Path) -> tuple[bool, str, int]:
     if not pr_draft.exists():
         return False, "PR_DRAFT.md not found", 0
-    text = pr_draft.read_text(encoding="utf-8")
+    text = pr_draft.read_text(encoding="utf-8", errors="replace")
     if "Things that look bad but are actually fine" not in text:
         return False, "§9 header missing", 0
     m = re.search(
@@ -277,9 +277,8 @@ def main() -> int:
         if result["score"] >= 95:
             try:
                 from green_checkpoint import write as _gc_write
-                from pathlib import Path as _P
 
-                _gc_write(_P("."), score=float(result["score"]))
+                _gc_write(ROOT, score=float(result["score"]))
                 print("✅ green_checkpoint bound to HEAD")
             except Exception as e:  # noqa: BLE001
                 print(f"⚠️ green_checkpoint write skipped: {e}")

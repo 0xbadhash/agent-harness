@@ -224,3 +224,16 @@ def test_digest_counts_seen_once_and_sent(tmp_path: Path) -> None:
         payload)
     proc = run(tmp_path, ["--digest", "--dry", "--now", "2026-11-27T06:10:00Z"])
     assert "seen 1, sent 1, reminders 0, errors 0" in proc.stdout
+
+
+def test_capped_events_do_not_extend_rate_limit_window(tmp_path: Path) -> None:
+    payload = load_payload("grok_permission_prompt.json")
+    for i in range(12):
+        p = dict(payload, message=f"Approve cmd {i}")
+        run(tmp_path, ["--hook", "--harness", "grok", "--dry", "--now", "2026-11-27T06:00:00Z"], p)
+    # 13th event at +59m is capped and must NOT be appended to sends
+    p13 = dict(payload, message="Approve cmd 12")
+    proc13 = run(tmp_path, ["--hook", "--harness", "grok", "--dry", "--now", "2026-11-27T06:59:00Z"], p13)
+    assert signal_lines(proc13.stdout) == []
+    state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+    assert len(state["sends"]) == 12

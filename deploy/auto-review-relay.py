@@ -363,7 +363,6 @@ def record_and_deliver(row: dict, state: Path, dt: datetime, dry: bool,
             return False
         _bump_locked(state, dt, seen=1)
         if _capped(data, now_ts):
-            data["sends"].append(now_ts)
             save_state(state, data)
             log(state, f"{source} capped key={row['key'][:12]}")
             return False

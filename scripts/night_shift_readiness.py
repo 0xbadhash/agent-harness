@@ -426,7 +426,10 @@ def run_gates(
             vcmd.append("--skip-vault-schema")
         # readiness runs check_hardcodes as its own gate (line ~304)
         vcmd.append("--skip-hardcodes")
-        v_timeout = int(ns.get("validate_timeout", 1800 if vmode == "full" else 300))
+        try:
+            v_timeout = int(ns.get("validate_timeout") or (1800 if vmode == "full" else 300))
+        except (TypeError, ValueError):
+            v_timeout = 1800 if vmode == "full" else 300
         v_result = _run(
             "validate_full",
             vcmd,
@@ -463,7 +466,10 @@ def run_gates(
         # Full smoke can exceed 15m on zk (playwright + circuits). Override via
         # night_shift.smoke_timeout; use smoke_ci=true to run CI-light bar overnight.
         use_ci = str(ns.get("smoke_ci", "0")).lower() in ("1", "true", "yes")
-        smoke_timeout = int(ns.get("smoke_timeout", 1800 if use_ci else 900))
+        try:
+            smoke_timeout = int(ns.get("smoke_timeout") or (1800 if use_ci else 900))
+        except (TypeError, ValueError):
+            smoke_timeout = 1800 if use_ci else 900
         smoke_cmd = [py, str(SCRIPTS / "product_smoke.py"), "--root", str(ROOT)]
         if use_ci:
             smoke_cmd.append("--ci")

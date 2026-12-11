@@ -202,7 +202,8 @@ def run_chain(
         for gate_name in ("check_harness_manifest.py", "check_daytime_wiring.py"):
             gate = SCRIPTS / gate_name
             if gate.is_file():
-                step(f"self:{gate_name}", [py, str(gate), "--root", str(root)])
+                if step(f"self:{gate_name}", [py, str(gate), "--root", str(root)]) != 0:
+                    return 1
 
     # hard gates
     hg = SCRIPTS / "hard_gates.py"
@@ -215,7 +216,7 @@ def run_chain(
         pv = SCRIPTS / "pr_validator.py"
     rc = step(
         "pr_validator",
-        [py, str(pv), "--diff", f"{base}...{head}", "--update-pipeline"],
+        [py, str(pv), "--root", str(root), "--diff", f"{base}...{head}", "--update-pipeline"],
     )
     phase = _phase(root)
     print(f"phase={phase}")
