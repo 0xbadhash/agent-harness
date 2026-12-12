@@ -1,83 +1,67 @@
-# PR Draft: Night-shift readiness — placeholder vault label and fresh inner loop
+# PR Draft: QA campaign 2026-12-11 fixes (13 bugs + regression tests)
 
-**Range:** `main..HEAD`
+**Range:** `origin/main...HEAD`
 
-**Spec waiver:** hotfix
-**Door:** two-way
-edit_guard: allow_test_edits
-**Surface:** internal
-**Feature flag:** not-applicable (harness lint and a local readiness artifact; no user-visible product surface)
-**Prototype:** none
-**Prototype use:** not-applicable
+**Spec waiver:** chore
+**Plan:** `.agents/specs/2026-11-27-outstanding-ops-plan.md`
 
 ## What Problem This Solves
 
-Night shift on agent-harness failed closed on 2026-12-05. `vault_schema_lint_sot` exited 1 because `01-Projects/my-product/` has no fleet `product_plugin` row. That folder is the example plugin label (`product_plugin.example.yaml`, `docs/night-shift.md`), and it holds a challenge note that must stay. Bounded autofix could not repair anything: `require_automation_ready` refused because `.agents/artifacts/AUTOMATION_READINESS.md` was older than 24h, and the inner-loop rewrite also needed a `NEXT_SKILL=` line in `BEHAVIOR_REPORT.md`.
+Fixes 13 bugs uncovered during `/qa_campaign` across `deploy/auto-review-relay.py`, `scripts/pr_validator.py`, `scripts/run_ship_chain.py`, `scripts/finish_ship.py`, `scripts/hard_gates.py`, `scripts/portfolio_install_report.py`, `scripts/night_shift_readiness.py`, and `scripts/night_shift_all_lib.py`.
 
 ## Why This Change Was Made
 
-Deleting the vault folder is out of bounds. Registering `my-product` in `night_shift_products.yaml` would send the fleet runner at a repo that does not exist. The lint already special-cases `herm-config`. Example ids that `night_shift_readiness` already refuses to treat as a fleet `product_id` (`product`, `my-product`, `example-api`, `example`) are now notes. Their children still use the project allowlists, so an undeclared directory under a placeholder still fails. The readiness artifact was rewritten only after the inner-loop checks passed.
+Hardens rate-limit accounting, `ROOT` path propagation, non-UTF-8 / corrupt-JSON handling, `--self` gate exit checks, atomic temp-file writes, and import-time env-var parsing.
 
 ## User Impact
 
-No product UI change. The next night shift can treat `01-Projects/my-product/` as a noted placeholder instead of a fleet schema error, and agent-harness autofix is no longer blocked on a stale readiness artifact.
+- Prevents capped relay events from extending the 3600s rate-limit window.
+- Prevents crashes on empty env vars, non-UTF-8 `PR_DRAFT.md`/`VERSION`, or non-dict `pipeline.json`.
+- Ensures `run_ship_chain.py` passes `--root` to `pr_validator.py` and `pr_validator.py` writes `green_checkpoint` to `ROOT`.
 
 ## Evidence
 
-The new tests failed before the lint change (exit 1, `no product_plugin registration`, missing `PLACEHOLDER_PROJECTS`) and passed after it. The live vault lint then exited 0 with the placeholder note and zero warnings under `--strict-warn`.
-
-```text
-red_cmd: git grep -q test_placeholder_my_product_is_noted_not_an_error main -- tests/test_vault_schema_lint_allow.py
-green_cmd: python3 -m pytest tests/test_vault_schema_lint_allow.py -q
-repro_cmd: python3 scripts/vault_schema_lint.py --vault /opt/second-brain/vault --report /tmp/schema-lint-before.md --no-strict-warn
-```
-
-The pytest names above were absent on `main` (`git grep` exits 1). Before the lint change, those three tests failed in this tree. After the change, `green_cmd` passes.
-
-## Evidence pack
-
-- pytest: `python3 -m pytest tests/test_vault_schema_lint_allow.py -q` (7 passed after the fix; the three new tests failed first)
-- smoke: `python3 scripts/product_smoke.py --root .`
-- validate: `python3 scripts/validate.py full`
-- hard_gates: `python3 scripts/hard_gates.py --root . --diff main...HEAD`
+- `python3 -m pytest -q tests/test_qa_campaign_2026_12_11.py tests/test_auto_review_relay.py` (`25 passed in 8.00s`)
+- `python3 -m mypy scripts/pr_validator.py scripts/run_ship_chain.py scripts/finish_ship.py scripts/hard_gates.py scripts/portfolio_install_report.py scripts/night_shift_readiness.py scripts/night_shift_all_lib.py` (`Success: no issues found in 7 source files`)
+- `python3 scripts/check_secrets_diff.py --base origin/main --head HEAD` (clean)
 
 ## Merge Danger
 
 **Door:** two-way
-**Blast Radius:** module
-**Surface:** internal
-**Feature flag:** not-applicable (harness lint only; revert the constant to restore the old error)
+**Blast Radius:** Low. Scoped bug fixes with regression tests.
 
 ## Threat notes
 
-**Tags:** path-traversal, injection
+**Tags:** secrets, injection
 
-- Asset: the fleet vault schema gate. Treating a real product folder as a placeholder would hide a missing registration.
-- path-traversal: a placeholder folder is still walked. An undeclared child directory errors (`test_placeholder_rejects_an_undeclared_directory`). The exemption is the directory name, not a pass for everything under it.
-- injection: the four example ids are an exact frozenset match on the directory name. They are not passed to a shell. Any other unregistered name still fails.
+- **Assets:** `state.json`, `pipeline.json`, temp files in `_atomic_write`.
+- **Abuse cases:** Temp-file race in `_atomic_write` mitigated with `tempfile.mkstemp`; no secrets logged.
+- **Boundaries:** No new network listeners.
 
 ## Traceability
 
-| AC | Test / smoke |
-|----|--------------|
-| Example label `my-product` is a note, not a registration error | `tests/test_vault_schema_lint_allow.py::TestVaultSchemaAllow::test_placeholder_my_product_is_noted_not_an_error` |
-| Undeclared directory under a placeholder still fails | `tests/test_vault_schema_lint_allow.py::TestVaultSchemaAllow::test_placeholder_rejects_an_undeclared_directory` |
-| Live vault schema lint exits 0 | `python3 scripts/vault_schema_lint.py --vault /opt/second-brain/vault --strict-warn` |
+| AC | Test / command |
+|----|----------------|
+| QA-01..QA-13 | `tests/test_qa_campaign_2026_12_11.py`, `tests/test_auto_review_relay.py` |
+| Smoke | `python3 scripts/product_smoke.py --root .` |
 
 ## Red-proof
 
 ```text
-red_cmd: git grep -q test_placeholder_my_product_is_noted_not_an_error main -- tests/test_vault_schema_lint_allow.py
-green_cmd: python3 -m pytest tests/test_vault_schema_lint_allow.py -q
-repro_cmd: python3 scripts/vault_schema_lint.py --vault /opt/second-brain/vault --report /tmp/schema-lint-before.md --no-strict-warn
+red_cmd: git show origin/main:scripts/finish_ship.py | python3 -c "import sys; sys.exit(0 if 'isinstance(data, dict)' in sys.stdin.read() else 1)"
+green_cmd: python3 -m pytest -q tests/test_qa_campaign_2026_12_11.py tests/test_auto_review_relay.py
 ```
+
+Red exits 1 on `origin/main`. Green runs the 25 regression tests.
+
+## Evidence pack
+
+- `hard_gates`: `python3 scripts/hard_gates.py --diff origin/main...HEAD`
+- `pytest`: `25 passed in 8.00s`
+- `mypy`: `Success: no issues found in 7 source files`
 
 ## Things that look bad but are actually fine
 
-1. `red_cmd` is `git grep` for the new test name on `main`, and it exits 1. The pytest that failed before the fix now passes, so it is `green_cmd`. `edit_guard: allow_test_edits` records that this hotfix landed that red test in the same commit as the fix.
-2. Running the fixed lint rewrote `agent-tasks/schema-lint-report.md` in the vault. The script always writes that report. `01-Projects/my-product/` was not deleted.
-3. `BEHAVIOR_REPORT.md` gained `NEXT_SKILL=/pr_review --validate` so the readiness rewrite could pass. The v1.5.8 clauses stayed. The checker requires that line; it does not re-score the old clauses.
-
-## Cross-review
-
-Small, reversible lint allowlist. `CODE_REVIEW.md` recorded. No separate persona pass.
+1. `tests/test_qa_campaign_2026_12_11.py` uses `importlib.reload` to test import-time env-var parsing in `night_shift_all_lib.py`.
+2. `portfolio_install_report._load_products` strips `- ` and quotes to handle YAML-style product lists.
+3. `hard_gates.py` catches `Exception` in `workflow_runners` and `glossary` to match all other gates.

@@ -702,7 +702,7 @@ def evaluate(
             else:
                 detail = rr.skip or f"{rr.workflows} workflow(s) declared"
                 skipped.append(f"workflow_runners ({detail})")
-        except ImportError as e:  # pragma: no cover
+        except Exception as e:  # noqa: BLE001
             violations.append(f"hard_gates: workflow_runners error: {e}")
 
         try:
@@ -715,7 +715,7 @@ def evaluate(
             else:
                 detail = gr.skip or f"{gr.terms} term(s)"
                 skipped.append(f"glossary ({detail})")
-        except ImportError as e:  # pragma: no cover
+        except Exception as e:  # noqa: BLE001
             violations.append(f"hard_gates: glossary error: {e}")
     else:
         skipped.append("lint_ratchet (prose-only)")

@@ -61,7 +61,8 @@ def _pipeline_phase(root: Path) -> str:
     if not p.is_file():
         return "unknown"
     try:
-        return str(json.loads(p.read_text(encoding="utf-8")).get("phase") or "unknown")
+        data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+        return str(data.get("phase") or "unknown") if isinstance(data, dict) else "unknown"
     except json.JSONDecodeError:
         return "unknown"
 
@@ -136,7 +137,7 @@ def evaluate(
     ver = root / "VERSION"
     version = ""
     if ver.is_file():
-        version = ver.read_text(encoding="utf-8").strip()
+        version = ver.read_text(encoding="utf-8", errors="replace").strip()
         rc, tags = _run(["git", "tag", "-l", f"v{version}"], root)
         has_tag = bool(tags.strip())
         if phase in ("shipped", "approved") and not has_tag:
