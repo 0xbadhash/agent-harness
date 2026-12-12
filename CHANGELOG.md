@@ -1,3 +1,13 @@
+## v1.5.11 — 2026-12-12
+
+### feat(worktree): first-class git worktree support
+
+- `scripts/worktree.py`: add deterministic worktree lifecycle CLI (`add`, `list`, `env`, `merge`, `remove`, `prune`, `bootstrap`) with one-branch-per-worktree checks, untracked file hydration + isolated `pipeline.json`, auto-exclude in `.git/info/exclude`, and `WORKTREE_SLOT` / `WORKTREE_PORT_OFFSET` allocation.
+- `scripts/check_hardcodes.py`, `scripts/check_comment_audit.py`, `scripts/product_venv.py`: fix linked-worktree `.git` file detection, skip `.agents/`, and fall back to main checkout `.venv`.
+- `product_plugin.example.yaml`, `scripts/product_plugin.py`: add optional `worktree:` schema and stdlib fallback parser.
+- `scripts/run_tickets.py`, `scripts/start_feature.py`: integrate `worktree.create_worktree` and `--worktree` scaffolding.
+- `docs/worktrees.md`, `skills/sweep/`, `skills/qa_campaign/`, `install_into_product.sh`, `harness.manifest.yaml`, `tests/test_worktree.py`, `tests/test_product_venv.py`: document, wire, and test worktree support.
+
 ## v1.5.10 — 2026-12-12
 
 ### fix(qa,tests): QA campaign 2026-12-11 fixes and mypy cleanup

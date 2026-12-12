@@ -1,6 +1,6 @@
-# Release runbook — v1.5.10
+# Release runbook — v1.5.11
 
-**Version:** 1.5.10
+**Version:** 1.5.11
 **Date:** 2026-12-12
 
 ## Smoke
@@ -20,10 +20,10 @@
 
 ## Rollback
 
-Revert `v1.5.10` on `main` and re-run `python3 scripts/product_smoke.py --root .`.
+Revert `v1.5.11` on `main` and re-run `python3 scripts/product_smoke.py --root .`.
 
 ## Things that look bad but are actually fine
 
-1. `RELEASE_RUNBOOK.md` was updated for `v1.5.10` during `/release_mgmt`.
-2. `/sync_docs` stamps `README.md`, `PRODUCT.md`, and resets `pipeline.json` to `init`.
-3. `PORTFOLIO_INSTALL=0` was set to avoid churning freshly released repos.
+1. `RELEASE_RUNBOOK.md` was updated for `v1.5.11` during `/release_mgmt`.
+2. `/sync_docs` stamps `README.md` and resets `pipeline.json` to `init`.
+3. `PORTFOLIO_INSTALL=0` was set to avoid churning sibling product repos.
