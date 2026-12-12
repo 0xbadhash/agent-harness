@@ -1,10 +1,10 @@
 # BEHAVIOR-REPORT
 
-- **Target:** `scripts/` & `deploy/auto-review-relay.py` CLI surfaces (source-blind)
-- **Date:** 2026-12-11
+- **Target:** `scripts/worktree.py`, `scripts/start_feature.py --worktree`, `scripts/run_tickets.py`, `scripts/product_venv.py` (source-blind CLI & repo-behavior checks)
+- **Date:** 2026-12-12
 
 | Clause | Check | Result |
 |--------|-------|--------|
-| Regression suite | `python3 -m pytest -q tests/test_qa_campaign_2026_12_11.py tests/test_auto_review_relay.py` | `pass` (`25 passed in 8.00s`) |
-| Full test runner | `python3 scripts/validate.py full` (`test_runner`, `linter`, `hardcodes`, `repo_hygiene`) | `pass` |
-| Product smoke | `python3 scripts/product_smoke.py --root .` | `pass` |
+| Worktree lifecycle CLI | `.venv/bin/pytest -q tests/test_worktree.py` (`add`, `list --stale`, `env`, `merge`, `remove`, `prune`, conflict abort) | `pass` (`11 passed`) |
+| Venv fallback & symlink | `.venv/bin/pytest -q tests/test_product_venv.py` | `pass` |
+| Type & lint gates | `mypy` (7 files) + `ruff check` + `check_type_ignores.py` | `pass` |

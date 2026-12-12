@@ -1,19 +1,19 @@
 # CROSS-REVIEW
 
-- **Scope:** `fix/qa-campaign-2026-12-11` (13 `/qa_campaign` fixes across `deploy/auto-review-relay.py` and 7 `scripts/*.py` modules)
+- **Scope:** `feat/git-worktree-isolation` (`scripts/worktree.py` + linked-worktree compatibility fixes + runner/doc/skill wiring)
 - **Secrets Scan:** clean
 - **Blockers:** 0
 - **Majors:** 0
 - **Nits:** 0
 
 ## Personas
-- **Security Guru:** none (`_atomic_write` uses `tempfile.mkstemp` in `final.parent`; no shell interpolation).
-- **Maintainability Expert:** none (`errors="replace"`, `isinstance(data, dict)`, and `try/except (TypeError, ValueError)` are clean, local guards).
+- **Security Guru:** none (`_safe_rel_path` prevents `..` / absolute path escapes; `_is_git_tracked` prevents overwriting tracked files; no `shell=True`).
+- **Maintainability Expert:** none (`worktree.py` uses small, typed functions; `product_plugin.py` keeps `_parse_minimal_plugin` under the C901 ratchet).
 - **Obsolete / cleanup (scoped):** Tier A = 0.
-- **Domain Specialist:** none (`pr_validator` writes `green_checkpoint` to `ROOT`; `run_ship_chain` passes `--root` and fails on `--self` gate errors; `auto-review-relay` no longer extends rate-limit window on capped events).
-- **Process Lens:** none.
+- **Domain Specialist:** none (`merge_worktree` aborts cleanly on conflict; `remove_worktree` refuses dirty/unmerged worktrees unless `--force`; `product_venv.py` preserves `.absolute()` for Unix `.venv` symlinks).
+- **Process Lens:** none (`multi-agent-runtime` remains a non-goal in `harness.manifest.yaml`).
 
 ## Things that look bad but are actually fine
-1. `tests/test_qa_campaign_2026_12_11.py` reloads `night_shift_all_lib` via `importlib.reload` to verify import-time env-var handling.
-2. `portfolio_install_report._load_products` strips both `- ` and quotes to support YAML-style product lists.
-3. `hard_gates.py` catches `Exception` in `workflow_runners` and `glossary` to match all other gates in `evaluate()`.
+1. `scripts/worktree.py` copies `.env`/`.env.local` only when untracked in git and never overwrites existing files.
+2. `scripts/product_venv.py` uses `.absolute()` rather than `.resolve()` so Unix `.venv/bin/python` symlinks keep their venv `site-packages`.
+3. `skills/sweep/SKILL.md` runs `worktree.py list --stale` in evidence-only mode without deleting worktrees automatically.
