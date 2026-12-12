@@ -110,5 +110,18 @@ web_e2e:
 #     cmd: [npm, run, test:e2e]
 
 
+# Optional git worktree bootstrap & port isolation (scripts/worktree.py).
+# Defaults work without this block (sibling ../<repo>-worktrees/<slug>,
+# copies untracked .env/.env.local if present, fresh .agents/state/pipeline.json).
+worktree:
+  base_dir: ""              # default: ../<repo>-worktrees (sibling outside main tree)
+  copy_files:               # untracked/ignored files copied from main checkout if present
+    - .env
+    - .env.local
+  symlink_dirs: []          # opt-in only, e.g. [node_modules] (.venv auto-discovered by product_venv.py)
+  setup_cmd: []             # optional argv run inside new worktree, e.g. [npm, ci]
+  port_stride: 100          # WORKTREE_PORT_OFFSET = slot * port_stride
+  ports: {}                 # optional base ports shifted by slot, e.g. { PORT: 3000, API_PORT: 8000 }
+
 # Skills that exist only in this product (not in agent-harness)
 product_skills: []

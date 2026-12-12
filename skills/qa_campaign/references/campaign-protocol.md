@@ -22,7 +22,7 @@ At the end the codebase must be **functionally equivalent** to the starting stat
 ## Orchestration rules
 
 - You are the **Orchestrator**. Spawn as many specialized sub-agents as needed.
-- Use git worktrees liberally (one worktree per major investigation or fix branch).
+- Use git worktrees liberally (`python3 scripts/worktree.py add <slug>` for isolated branches and `worktree.py env <slug>` for per-worktree port offsets).
 - Spin up multiple independent development servers / gateways on different ports when required for parallel testing.
 - Create clean, atomic pull requests for every logical group of fixes.
 - Keep a live running tally of bugs found / fixed. Stop only when ≥ 200 unique bugs have been fixed **or** the codebase is exhausted.

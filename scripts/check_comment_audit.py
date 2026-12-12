@@ -55,7 +55,7 @@ TODO_RE = re.compile(r"\bTODO\b")
 TODO_OK_RE = re.compile(r"TODO\s*(?:\([^)]*\)|:\s*(?:#|https?://)|#\s*\d+)")
 COMMENT_RE = re.compile(r"^\s*(?:#|//|/\*|\*)\s?(.*)$")
 SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".sh"}
-SKIP_DIRS = {".venv", "venv", ".git", "__pycache__", "node_modules", "vendor", "dist", "build"}
+SKIP_DIRS = {".venv", "venv", ".git", ".agents", "__pycache__", "node_modules", "vendor", "dist", "build"}
 
 
 def _iter_source_files(root: Path) -> list[Path]:

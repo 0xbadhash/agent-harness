@@ -44,6 +44,7 @@ capabilities:
   - sbom-signing-checklist
   - sandbox-policy-doc
   - opt-in-telemetry
+  - git-worktree-isolation
 
 non_goals:
   - multi-agent-runtime

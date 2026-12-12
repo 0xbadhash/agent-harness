@@ -109,3 +109,30 @@ def test_night_shift_venv_python_keeps_symlink(
     )
     # Stronger: string must contain .venv
     assert "/.venv/" in got.replace("\\", "/") or got.endswith(".venv/bin/python")
+
+
+def test_product_venv_python_falls_back_to_main_worktree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import product_venv as pv
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    main_repo = tmp_path / "main-repo"
+    vbin = main_repo / ".venv" / "bin"
+    vbin.mkdir(parents=True)
+    base = tmp_path / "base_python"
+    base.write_bytes(b"#!/bin/sh\n")
+    base.chmod(0o755)
+    (vbin / "python").symlink_to(base)
+
+    git_wt = main_repo / ".git" / "worktrees" / "feat-a"
+    git_wt.mkdir(parents=True)
+    (git_wt / "commondir").write_text("../..\n", encoding="utf-8")
+
+    wt = tmp_path / "feat-a"
+    wt.mkdir()
+    (wt / ".git").write_text(f"gitdir: {git_wt}\n", encoding="utf-8")
+
+    got = pv.product_venv_python(wt)
+    assert got is not None
+    assert got == (main_repo / ".venv" / "bin" / "python").absolute()

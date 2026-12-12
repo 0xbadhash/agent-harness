@@ -177,11 +177,60 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Planned changed-line count for the diff-size decision tree",
     )
+    ap.add_argument(
+        "--worktree",
+        action="store_true",
+        help="Create an isolated git worktree first and scaffold inside it",
+    )
+    ap.add_argument(
+        "--branch",
+        default="",
+        help="Branch name when --worktree is set (default: feat/<slug>)",
+    )
+    ap.add_argument(
+        "--base",
+        default="HEAD",
+        help="Base git ref when --worktree is set (default: HEAD)",
+    )
+    ap.add_argument(
+        "--worktree-path",
+        type=Path,
+        default=None,
+        help="Explicit directory path when --worktree is set",
+    )
+    ap.add_argument(
+        "--reuse-worktree",
+        action="store_true",
+        help="Reuse an existing worktree/branch when --worktree is set",
+    )
     args = ap.parse_args(argv)
     root = args.root.resolve()
     slug = _slugify(args.slug)
     title = args.title.strip() or slug.replace("-", " ").title()
     today = date.today().isoformat()
+
+    wt_created = None
+    if args.worktree:
+        import worktree as wt_mod
+
+        try:
+            wt_created = wt_mod.create_worktree(
+                root,
+                slug,
+                branch=args.branch or f"feat/{slug}",
+                base=args.base,
+                path=args.worktree_path,
+                reuse=args.reuse_worktree,
+                reuse_branch=args.reuse_worktree,
+            )
+        except wt_mod.WorktreeError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 1
+        root = wt_created.path
+        print(
+            f"✅ worktree {wt_created.path} (branch {wt_created.branch}, "
+            f"slot {wt_created.slot}, port_offset +{wt_created.port_offset})"
+        )
 
     spec_rel = ""
     if args.waiver:
@@ -238,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print()
     print("Next:")
+    if wt_created is not None:
+        print(f"  cd {wt_created.path}")
     if not args.waiver and not args.write_spec_stub:
         print(f"  /spec refine acceptance for {slug}")
         print(f"  or: python3 scripts/start_feature.py --slug {slug} --write-spec-stub")
