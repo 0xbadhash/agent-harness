@@ -1,6 +1,6 @@
 # PUSH_PROOF
 
-_Generated 2026-11-28 12:53 UTC by finish_ship.py_
+_Generated 2026-12-12 06:56 UTC by finish_ship.py_
 
 **ok:** `True`
 **phase:** `shipped`
@@ -25,10 +25,10 @@ _Generated 2026-11-28 12:53 UTC by finish_ship.py_
 Everything up-to-date
 - git push origin --tags → rc=0
 - To https://github.com/0xbadhash/agent-harness.git
- * [new tag]         v1.5.5 -> v1.5.5
+ * [new tag]         v1.5.10 -> v1.5.10
 - ok: fetched origin --tags
-- ok: f994e5e291c9 ⊆ origin/main
-- ok: origin has tag v1.5.5
+- ok: c16f2c01b67b ⊆ origin/main
+- ok: origin has tag v1.5.10
 - ok: release_origin_gate PASS
 
 ## Operator
