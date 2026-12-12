@@ -217,7 +217,70 @@ def _parse_minimal_plugin(text: str) -> dict[str, Any]:
         if pt_block:
             out["property_tests"] = pt_block
 
+    wt = _parse_worktree_section(text)
+    if wt:
+        out["worktree"] = wt
     return out
+
+
+def _parse_str_list(section: str, key: str) -> list[str] | None:
+    inline = re.search(rf"^[ \t]+{key}:\s*\[([^\]]*)\]", section, re.MULTILINE)
+    if inline:
+        return [p.strip().strip("'\"") for p in inline.group(1).split(",") if p.strip()]
+    block = re.search(
+        rf"^[ \t]+{key}:\s*(?:#.*)?\n((?:[ \t]+-[ \t]+.+\n?)+)",
+        section,
+        re.MULTILINE,
+    )
+    if block:
+        return [
+            re.sub(r"\s+#.*$", "", m).strip().strip("'\"")
+            for m in re.findall(r"^[ \t]+-[ \t]+(.+)$", block.group(1), re.MULTILINE)
+        ]
+    return None
+
+
+def _parse_worktree_section(text: str) -> dict[str, Any]:
+    wm = re.search(
+        r"^worktree:\s*\n(.*?)(?=^[a-zA-Z_][\w-]*:|\Z)",
+        text,
+        re.MULTILINE | re.DOTALL,
+    )
+    if not wm:
+        return {}
+    section = wm.group(1)
+    wt: dict[str, Any] = {}
+    bd = re.search(r"^[ \t]+base_dir:\s*([^\n#]+)", section, re.MULTILINE)
+    if bd:
+        wt["base_dir"] = bd.group(1).strip().strip("'\"")
+    ps = re.search(r"^[ \t]+port_stride:\s*(\d+)", section, re.MULTILINE)
+    if ps:
+        wt["port_stride"] = int(ps.group(1))
+    for key in ("copy_files", "symlink_dirs", "setup_cmd"):
+        vals = _parse_str_list(section, key)
+        if vals is not None:
+            wt[key] = vals
+    pm_inline = re.search(r"^[ \t]+ports:\s*\{([^}]*)\}", section, re.MULTILINE)
+    if pm_inline:
+        ports: dict[str, int] = {}
+        for item in pm_inline.group(1).split(","):
+            if ":" in item:
+                k, v = item.split(":", 1)
+                if k.strip() and v.strip().isdigit():
+                    ports[k.strip().strip("'\"")] = int(v.strip())
+        wt["ports"] = ports
+    else:
+        pm_block = re.search(
+            r"^[ \t]+ports:\s*(?:#.*)?\n((?:[ \t]+[A-Za-z_][A-Za-z0-9_]*:\s*\d+.*\n?)+)",
+            section,
+            re.MULTILINE,
+        )
+        if pm_block:
+            ports = {}
+            for km in re.finditer(r"^[ \t]+([A-Za-z_][A-Za-z0-9_]*):\s*(\d+)", pm_block.group(1), re.MULTILINE):
+                ports[km.group(1)] = int(km.group(2))
+            wt["ports"] = ports
+    return wt
 
 
 def load_product_path_prefixes(product_root: Path) -> list[str]:

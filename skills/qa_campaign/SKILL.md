@@ -58,7 +58,7 @@ repository** (product root or harness SoT).
 ## Orchestration (you are the Orchestrator)
 
 1. Spawn specialized **sub-agents** as needed (domains, test types).
-2. Use **git worktrees** liberally (one per major investigation or fix branch).
+2. Use **git worktrees** liberally (`python3 scripts/worktree.py add <slug>`, `env`, `list`, `remove`).
 3. Spin independent dev servers / gateways on **different ports** for parallel testing when the product has runtime surfaces.
 4. Create **atomic PRs** per logical fix group (or worktree branches ready for PR).
 5. Keep a **live tally** of bugs found / fixed.

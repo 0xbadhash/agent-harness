@@ -17,6 +17,7 @@ When invoked with `/sweep`:
 3. `python3 scripts/verify_skills.py`
 4. `python3 scripts/check_repo_hygiene.py` (or via `validate.py hygiene` if preferred)
 5. If `gh` available: list remote branches; flag non-`main` as stale candidates (do not delete without user OK).
+5b. `python3 scripts/worktree.py list --stale` — flag merged/prunable linked worktrees (do not delete without user OK).
 6. **Obsolete / cleanup scan (mandatory, whole-repo):** follow `.agents/policy/OBSOLETE_CLEANUP_SCAN.md`
    - Mode: **evidence only — no deletes**
    - Emit Tier A / B / C tables with confidence ∈ [0, 1] and evidence facts

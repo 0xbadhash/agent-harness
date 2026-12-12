@@ -203,6 +203,7 @@ Docs are **progressive**: short skill bodies, deep material only when linked.
 | [docs/bootstrap.md](docs/bootstrap.md) | Clone → install → plugin → first task |
 | [docs/product-plugin.md](docs/product-plugin.md) | Stack, smoke, vault (bootstrap choices) |
 | [docs/ship-flow.md](docs/ship-flow.md) | FSM, phases, artifacts |
+| [docs/worktrees.md](docs/worktrees.md) | Parallel agent worktrees, env/port isolation, merge & cleanup |
 | [docs/skills-catalog.md](docs/skills-catalog.md) | Each skill: purpose, when to fire |
 | [docs/night-shift.md](docs/night-shift.md) | Overnight readiness, gates, systemd 03:15 HKT, hard-stops |
 | [docs/tdd.md](docs/tdd.md) | How `/execute_dev` enforces red→green |

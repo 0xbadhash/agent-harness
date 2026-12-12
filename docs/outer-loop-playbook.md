@@ -2,7 +2,7 @@
 
 **Audience:** operators and agents on this VPS portfolio.  
 **SoT gates:** `scripts/check_outer_loop.py` (wired into `hard_gates`).  
-**Related:** [start-a-feature.md](start-a-feature.md) · [skills-catalog.md](skills-catalog.md) · grill-me in `/spec`.
+**Related:** [start-a-feature.md](start-a-feature.md) · [skills-catalog.md](skills-catalog.md) · [worktrees.md](worktrees.md) · grill-me in `/spec`.
 
 ---
 
@@ -26,7 +26,7 @@ Use when the unit of value is **several PRs**, not one ship cycle:
 
 ```text
 1. /design          → design doc + PR Plan DAG (host skill)
-2. /execute-plan    → worktrees / stack (optional Graphite)
+2. /execute-plan    → worktrees (`scripts/worktree.py`) / stack (optional Graphite)
 3. For each leaf PR:
      /spec (link design) → grill if new AC → plan if large
      → /execute_dev → reviews → /pr_review --validate → merge

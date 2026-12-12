@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -36,6 +37,7 @@ if str(SCRIPTS) not in sys.path:
 
 from check_ticket_dag import load_tickets  # noqa: E402
 from stack_plan import DependencyCycle, MissingDependency, build_plan  # noqa: E402
+import worktree as wt_mod  # noqa: E402
 
 SESSION_RE = re.compile(r"SESSION=([A-Za-z0-9_.:-]+)")
 SESSION_FIELD_RE = re.compile(r"^\*\*Session:\*\*.*$", re.MULTILINE)
@@ -150,18 +152,19 @@ def run_ticket_set(
 
 def _worktree(root: Path, tid: str, base: str) -> Path:
     path = root / ".agents" / "worktrees" / tid
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        run = subprocess.run(
-            ["git", "worktree", "add", "-b", f"ticket/{tid}", str(path), base],
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            check=False,
+    try:
+        created = wt_mod.create_worktree(
+            root,
+            slug=tid,
+            branch=f"ticket/{tid}",
+            base=base,
+            path=path,
+            reuse=True,
+            reuse_branch=True,
         )
-        if run.returncode != 0:
-            raise TicketRunError((run.stderr or "git worktree add failed").strip()[:300])
-    return path
+    except wt_mod.WorktreeError as exc:
+        raise TicketRunError(str(exc)[:300]) from exc
+    return created.path
 
 
 def make_runner(root: Path, command: str, base: str) -> Runner:
@@ -173,8 +176,15 @@ def make_runner(root: Path, command: str, base: str) -> Runner:
             tok.replace("{ticket}", tid).replace("{worktree}", str(worktree))
             for tok in shlex.split(command)
         ]
+        wt_env = wt_mod.read_worktree_env(worktree)
+        run_env = {**os.environ, **wt_env} if wt_env else None
         run = subprocess.run(
-            argv, cwd=str(worktree), capture_output=True, text=True, check=False
+            argv,
+            cwd=str(worktree),
+            env=run_env,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if run.returncode != 0:
             raise TicketRunError((run.stderr or run.stdout or "executor failed").strip()[:300])

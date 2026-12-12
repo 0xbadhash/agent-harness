@@ -9,7 +9,7 @@ from pathlib import Path
 def _default_root() -> Path:
     # Prefer CWD when it looks like a product root (has scripts/check_hardcodes or .git)
     cwd = Path.cwd()
-    if (cwd / "scripts" / "check_hardcodes.py").is_file() or (cwd / ".git").is_dir():
+    if (cwd / "scripts" / "check_hardcodes.py").is_file() or (cwd / ".git").exists():
         return cwd
     return Path(__file__).resolve().parent.parent
 
