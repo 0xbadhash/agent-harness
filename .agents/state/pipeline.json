@@ -1,8 +1,8 @@
 {
   "card_id": null,
-  "phase": "approved",
+  "phase": "init",
   "remediation": [],
-  "score": 100,
+  "score": 100.0,
   "spec_id": ".agents/specs/2026-12-12-git-worktree-isolation.md",
   "task": "git-worktree-isolation",
   "updated_at": "2026-11-30T00:32Z",
