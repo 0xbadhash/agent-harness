@@ -46,7 +46,11 @@ def test_portfolio_load_products_strips_quotes_and_list_prefix(tmp_path: Path) -
 def test_portfolio_install_skips_commit_when_install_fails(tmp_path: Path, monkeypatch) -> None:
     called: list[Path] = []
     monkeypatch.setattr(pir, "_install", lambda root: 2)
-    monkeypatch.setattr(pir, "_git_commit_push", lambda root, *, push: called.append(root) or "pushed")
+    def _fake_commit_push(root: Path, *, push: bool) -> str:
+        called.append(root)
+        return "pushed"
+
+    monkeypatch.setattr(pir, "_git_commit_push", _fake_commit_push)
     cfg = tmp_path / "products.yaml"
     prod = tmp_path / "prod"
     prod.mkdir()
