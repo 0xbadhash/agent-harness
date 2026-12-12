@@ -1,3 +1,12 @@
+## v1.5.10 — 2026-12-12
+
+### fix(qa,tests): QA campaign 2026-12-11 fixes and mypy cleanup
+
+- `deploy/auto-review-relay.py`: keep capped relay events from extending the 3600s rate-limit window.
+- `scripts/pr_validator.py`, `scripts/run_ship_chain.py`, `scripts/finish_ship.py`, `scripts/hard_gates.py`: propagate `--root` to `pr_validator.py`, write `green_checkpoint` to `ROOT`, harden non-UTF-8/corrupt-JSON handling, and check `--self` gate exits.
+- `scripts/portfolio_install_report.py`, `scripts/night_shift_readiness.py`, `scripts/night_shift_all_lib.py`: atomic temp-file writes and empty env-var parsing guards.
+- `tests/test_qa_campaign_2026_12_11.py`: add regression tests and replace void `append` lambda with typed helper for `mypy`.
+
 ## v1.5.9 — 2026-12-09
 
 ### fix(night,zap): vault schema placeholder lint and ZAP summary exit order
