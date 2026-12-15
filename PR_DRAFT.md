@@ -5,6 +5,7 @@
 **Spec waiver:** hotfix
 **Door:** two-way
 **Feature flag:** not-applicable (portable path resolution fix)
+edit_guard: allow_test_edits
 
 ## What Problem This Solves
 
