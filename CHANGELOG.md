@@ -1,3 +1,10 @@
+## v1.5.12 — 2026-12-15
+
+### fix(hardcodes): resolve vault_preflight wiki_query_cli portably
+
+- `scripts/vault_preflight.py`: replace hardcoded `/home/debian/second-brain/scripts/wiki_query_cli.py` with `resolve_wiki_query_cli()` (`SECOND_BRAIN_WIKI_QUERY_CLI` > `SECOND_BRAIN_ROOT` > `Path.home() / "second-brain" / "scripts" / "wiki_query_cli.py"`) and add `cli_path` injection + JSON dict guard.
+- `tests/test_vault_preflight.py`: add unit tests for env precedence, missing-CLI warn-and-continue fallback, and stub CLI JSON parsing.
+
 ## v1.5.11 — 2026-12-12
 
 ### feat(worktree): first-class git worktree support
