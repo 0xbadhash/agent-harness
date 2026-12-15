@@ -1,83 +1,80 @@
-# PR Draft: First-class git worktree support
+# PR Draft: Resolve vault_preflight wiki_query_cli portably
 
 **Range:** `origin/main...HEAD`
 
-**Spec:** `.agents/specs/2026-12-12-git-worktree-isolation.md`
-**Plan:** `.agents/specs/2026-12-12-git-worktree-isolation-plan.md`
-**Tickets:** `.agents/specs/2026-12-12-git-worktree-isolation/tickets`
+**Spec waiver:** hotfix
 **Door:** two-way
-**Feature flag:** not-applicable (opt-in CLI/script tooling)
+**Feature flag:** not-applicable (portable path resolution fix)
 
 ## What Problem This Solves
 
-Running parallel AI coding agents (or coding manually while an agent edits) in one git checkout causes file, index, build, and branch collisions. Existing harness scripts also had linked-worktree bugs (`check_hardcodes.py`, `product_venv.py`, `check_comment_audit.py`).
+`scripts/vault_preflight.py` hardcoded `/home/debian/second-brain/scripts/wiki_query_cli.py`, which failed `check_hardcodes.py`, `check_import_boundaries.py`, and `night_shift_readiness.py` (`FAIL 4/6`).
 
 ## Why This Change Was Made
 
-Provides a deterministic, stack-agnostic `scripts/worktree.py` lifecycle CLI and fixes linked-worktree compatibility across `product_venv.py`, `check_hardcodes.py`, `check_comment_audit.py`, `run_tickets.py`, and `start_feature.py`.
+Replaces the hardcoded host user path with portable env/home resolution (`SECOND_BRAIN_WIKI_QUERY_CLI` > `SECOND_BRAIN_ROOT` > `Path.home() / "second-brain" / "scripts" / "wiki_query_cli.py"`) and adds unit tests.
 
 ## User Impact
 
-- Operators can run `python3 scripts/worktree.py add <slug>` or `python3 scripts/start_feature.py --slug <slug> --worktree` for isolated worktrees with hydrated `.env`, fresh `pipeline.json`, and unique `WORKTREE_SLOT` / `WORKTREE_PORT_OFFSET`.
-- `product_venv.py` automatically falls back to the main checkout's `.venv` in linked worktrees.
+- `night_shift_readiness.py --root .`, `check_hardcodes.py`, and `check_import_boundaries.py` pass cleanly.
+- Operators can override the CLI path via `SECOND_BRAIN_WIKI_QUERY_CLI` or `SECOND_BRAIN_ROOT`.
 
 ## Evidence
 
-- `.venv/bin/pytest -q tests/test_worktree.py tests/test_product_venv.py tests/test_type_ignores.py tests/test_stack_runners.py tests/test_qa_campaign_group_b.py` → `48 passed`
-- `.venv/bin/mypy scripts/worktree.py scripts/product_venv.py scripts/check_hardcodes.py scripts/run_tickets.py scripts/start_feature.py scripts/product_plugin.py scripts/check_comment_audit.py` → `Success: no issues found in 7 source files`
-- `.venv/bin/ruff check scripts/worktree.py scripts/product_venv.py scripts/run_tickets.py scripts/start_feature.py scripts/check_comment_audit.py tests/test_worktree.py` → `All checks passed!`
+- `.venv/bin/pytest -q tests/test_vault_preflight.py tests/test_import_boundaries.py tests/test_check_hardcodes_skips.py` → `10 passed`
+- `.venv/bin/mypy scripts/vault_preflight.py` → `Success: no issues found in 1 source file`
+- `.venv/bin/ruff check scripts/vault_preflight.py tests/test_vault_preflight.py` → `All checks passed!`
+- `.venv/bin/python scripts/night_shift_readiness.py --root .` → `PASS (6/6)`
 
 ## Smallest visual change
 
-The smallest CLI slice: `python3 scripts/worktree.py add auth` creates an isolated sibling worktree with `.env`, fresh `pipeline.json`, and `WORKTREE_SLOT=1`.
+The smallest CLI slice: `python3 scripts/check_hardcodes.py` exits `0` with `✅ no hardcodes` instead of failing on `scripts/vault_preflight.py:10`.
 
 ## Before/after
 
-- **Before:** `check_hardcodes.py` failed to recognize linked worktrees (`.git` file), `product_venv.py` missed the main `.venv`, and `run_tickets.py` lacked slot/port isolation.
-- **After:** `scripts/worktree.py` manages the full worktree lifecycle (`add`/`list`/`env`/`merge`/`remove`/`prune`/`bootstrap`), and `product_venv.py` + `check_hardcodes.py` + `check_comment_audit.py` work seamlessly inside linked worktrees.
+- **Before:** `WIKI_QUERY_CLI = Path("/home/debian/second-brain/scripts/wiki_query_cli.py")` failed `check_hardcodes.py` and `night_shift_readiness.py`.
+- **After:** `resolve_wiki_query_cli()` resolves via env vars or `Path.home()`, passing all hardcode, import-boundary, and night-shift readiness gates.
 
 ## Merge Danger
 
 **Door:** two-way
-**Blast Radius:** Low. Additive opt-in CLI and targeted compatibility fixes; rollback by reverting the PR.
+**Blast Radius:** Low. Scoped to `scripts/vault_preflight.py` and `tests/test_vault_preflight.py`; rollback by reverting the PR.
 
 ## Threat notes
 
-**Tags:** secrets, injection, path-traversal
+**Tags:** secrets, path-traversal
 
-- **Assets:** `.env` / `.env.local` copied to worktrees, `.agents/state/worktree.json`, `.git/info/exclude`.
-- **Abuse cases:** Path traversal in `copy_files` / `symlink_dirs` is blocked by `_safe_rel_path`; `subprocess.run` never uses `shell=True`.
-- **Boundaries:** No network listeners or background daemons added.
+- **Assets:** `SECOND_BRAIN_WIKI_QUERY_CLI` / `SECOND_BRAIN_ROOT` env vars and subprocess argv.
+- **Abuse cases:** No `shell=True`; subprocess runs with `timeout=15` and warn-and-continue fallback.
+- **Boundaries:** No secrets logged or committed.
 
 ## Traceability
 
 | AC | Test / command |
 |----|----------------|
-| AC-1 | `tests/test_product_venv.py`, `tests/test_worktree.py::test_run_tickets_worktree_reuse_and_hardcodes_root` |
-| AC-2 | `tests/test_worktree.py` (`add`, `list --stale`, `env`, `merge`, `remove`, `prune`) |
-| AC-3 | `tests/test_worktree.py::test_product_plugin_parses_worktree_without_pyyaml` |
-| AC-4 | `tests/test_worktree.py::test_start_feature_with_worktree`, `tests/test_worktree.py::test_run_tickets_worktree_reuse_and_hardcodes_root` |
-| AC-5 | `scripts/check_harness_manifest.py`, `scripts/check_stale_agent_config.py`, `scripts/verify_skills.py` |
+| AC-1 | `tests/test_vault_preflight.py::test_resolve_wiki_query_cli_env_precedence` |
+| AC-2 | `tests/test_vault_preflight.py::test_fetch_vault_context_missing_cli_warns_and_continues`, `test_fetch_vault_context_reads_stub_cli_json` |
+| AC-3 | `scripts/check_hardcodes.py`, `scripts/check_import_boundaries.py`, `scripts/night_shift_readiness.py` |
 
 ## Red-proof
 
 ```text
-red_cmd: git show origin/main:scripts/worktree.py
-green_cmd: .venv/bin/pytest -q tests/test_worktree.py tests/test_product_venv.py
+red_cmd: git show origin/main:scripts/vault_preflight.py
+green_cmd: .venv/bin/pytest -q tests/test_vault_preflight.py tests/test_import_boundaries.py
 ```
 
-Red fails on `origin/main` because `scripts/worktree.py` does not exist; green passes all worktree and `product_venv` tests.
+Red exits 128 on `origin/main` (file absent); green passes all 10 tests.
 
 ## Evidence pack
 
 - `hard_gates`: `python3 scripts/hard_gates.py --diff origin/main...HEAD`
 - `validate`: `python3 scripts/validate.py full`
 - `smoke`: `python3 scripts/product_smoke.py --root .`
-- `pytest`: `tests/test_worktree.py` + `tests/test_product_venv.py` + `tests/test_type_ignores.py`
-- `mypy`: `Success: no issues found in 7 source files`
+- `pytest`: `tests/test_vault_preflight.py` + `tests/test_import_boundaries.py`
+- `mypy`: `Success: no issues found in 1 source file`
 
 ## Things that look bad but are actually fine
 
-1. `scripts/worktree.py` copies `.env`/`.env.local` only when untracked in git and never overwrites existing files.
-2. `scripts/product_venv.py` uses `.absolute()` rather than `.resolve()` so Unix `.venv/bin/python` symlinks keep their venv `site-packages`.
-3. `skills/sweep/SKILL.md` runs `worktree.py list --stale` in evidence-only mode without deleting worktrees automatically.
+1. `scripts/vault_preflight.py` is warn-and-continue when `wiki_query_cli.py` is absent, returning `{"hit": False, "pages_read": [], "snippets": []}`.
+2. `tests/test_vault_preflight.py` prints a JSON string from a `tmp_path` stub script to test subprocess parsing without touching any host vault.
+3. `Spec waiver: hotfix` is used because this is a targeted night-shift readiness fix.

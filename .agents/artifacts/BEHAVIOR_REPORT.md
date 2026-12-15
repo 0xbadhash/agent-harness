@@ -1,10 +1,10 @@
 # BEHAVIOR-REPORT
 
-- **Target:** `scripts/worktree.py`, `scripts/start_feature.py --worktree`, `scripts/run_tickets.py`, `scripts/product_venv.py` (source-blind CLI & repo-behavior checks)
-- **Date:** 2026-12-12
+- **Target:** `scripts/vault_preflight.py` CLI & `night_shift_readiness.py`
+- **Date:** 2026-12-15
 
 | Clause | Check | Result |
 |--------|-------|--------|
-| Worktree lifecycle CLI | `.venv/bin/pytest -q tests/test_worktree.py` (`add`, `list --stale`, `env`, `merge`, `remove`, `prune`, conflict abort) | `pass` (`11 passed`) |
-| Venv fallback & symlink | `.venv/bin/pytest -q tests/test_product_venv.py` | `pass` |
-| Type & lint gates | `mypy` (7 files) + `ruff check` + `check_type_ignores.py` | `pass` |
+| Portable path resolution | `.venv/bin/pytest -q tests/test_vault_preflight.py` | `pass` (`3 passed`) |
+| Hardcodes & import boundaries | `check_hardcodes.py` + `check_import_boundaries.py` | `pass` |
+| Night-shift readiness | `.venv/bin/python scripts/night_shift_readiness.py --root .` | `pass` (`6/6`) |
